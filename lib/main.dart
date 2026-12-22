@@ -907,13 +907,11 @@ class _MapScreenState extends State<MapScreen> {
 
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: widget.taskId)));
   }
-  Future<void> _paftayaBolDialog() async {
   void _kendimCizToggle() {
     setState(() {
       cizimModu = !cizimModu;
       if (cizimModu) {
         cizilenNoktalar.clear();
-        // Haritayi sokak duzeyine yaklastir
         final hedef = zoneCenter ?? currentCenter;
         mapController.move(hedef, 17.5);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -939,6 +937,8 @@ class _MapScreenState extends State<MapScreen> {
       const SnackBar(content: Text("Kendi paftanız kaydedildi! Göreve başlayabilirsiniz.")),
     );
   }
+  Future<void> _paftayaBolDialog() async {
+
     if (zonePolygons.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Önce mahalle sınırı yüklenmeli.")));
       return;
