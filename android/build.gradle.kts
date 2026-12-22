@@ -23,11 +23,11 @@ subprojects {
         if (androidExt != null) {
             try {
                 val method = androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
-                method.invoke(androidExt, 34)
+                method.invoke(androidExt, 36)
             } catch (_: Exception) {
                 try {
                     val method = androidExt.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                    method.invoke(androidExt, 34)
+                    method.invoke(androidExt, 36)
                 } catch (_: Exception) {}
             }
         }
