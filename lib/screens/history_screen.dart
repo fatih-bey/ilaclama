@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_app/api_client.dart';
-import 'package:mobile_app/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:mobile_app/main.dart'; // To access TaskSummaryScreen
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({Key? key}) : super(key: key);
@@ -23,19 +23,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     int userId = prefs.getInt('user_id') ?? 0;
     try {
-      var res = await getApiDio().get(
-        "https://test.gevezeler.com.tr/api/get_history.php?user_id=$userId",
-      );
-      if (mounted) {
+      var res = await getApiDio().get("https://test.gevezeler.com.tr/api/get_history.php?user_id=\$userId");
+      if (res.data['status'] == 'success') {
         setState(() {
-          if (res.data['status'] == 'success') {
-            history = res.data['data'] ?? [];
-          }
+          history = res.data['data'];
           isLoading = false;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => isLoading = false);
+      setState(() => isLoading = false);
     }
   }
 
@@ -55,28 +51,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
-                        leading: const CircleAvatar(
-                          backgroundColor: Colors.green,
-                          child: Icon(Icons.check, color: Colors.white),
-                        ),
-                        title: Text(
-                          "${task['zone_name'] ?? 'Bölge'}",
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text("Bitiş: ${task['end_time'] ?? '-'}"),
+                        leading: const CircleAvatar(backgroundColor: Colors.green, child: Icon(Icons.check, color: Colors.white)),
+                        title: Text("\${task['zone_name']}", style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text("Bitiş: \${task['end_time']}"),
                         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                         onTap: () {
-                          final taskId =
-                              int.tryParse(task['id']?.toString() ?? '0') ?? 0;
-                          if (taskId > 0) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    TaskSummaryScreen(taskId: taskId),
-                              ),
-                            );
-                          }
+                          Navigator.push(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: int.parse(task['id'].toString()))));
                         },
                       ),
                     );
