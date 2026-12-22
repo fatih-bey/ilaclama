@@ -1111,23 +1111,35 @@ class _MapScreenState extends State<MapScreen> {
                 ),
                 MarkerLayer(
                   markers: [
-                    Marker(
-                      point: currentCenter,
-                      width: 30,
-                      height: 30,
-                      child: Image.asset(
-                        'assets/car.png',
-                        errorBuilder: (context, error, stackTrace) => Container(
+                  Marker(
+                    point: currentCenter,
+                    width: 56,
+                    height: 56,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: const Color(0xFF2563EB).withOpacity(0.18),
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.blueAccent, width: 3),
-                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 5, spreadRadius: 1)],
                           ),
-                          child: const Icon(Icons.directions_car, color: Colors.blueAccent, size: 30),
                         ),
-                      ),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
+                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2))],
+                          ),
+                          child: const Icon(Icons.navigation, color: Colors.white, size: 16),
+                        ),
+                      ],
                     ),
+                  ),
                     ...dynamicStreets.where((s) => s['lat'] != null && s['lng'] != null).map(
                           (s) => Marker(
                             point: LatLng(double.parse(s['lat'].toString()), double.parse(s['lng'].toString())),
@@ -1429,19 +1441,31 @@ class _DashboardTabState extends State<DashboardTab> {
                   markers: [
                     Marker(
                       point: currentCenter!,
-                      width: 30,
-                      height: 30,
-                      child: Image.asset(
-                        'assets/car.png',
-                        errorBuilder: (c, e, s) => Container(
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.blue, width: 3),
-                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 5)],
+                      width: 56,
+                      height: 56,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB).withOpacity(0.18),
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          child: const Icon(Icons.directions_car, color: Colors.blue),
-                        ),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2))],
+                            ),
+                            child: const Icon(Icons.navigation, color: Colors.white, size: 16),
+                          ),
+                        ],
                       ),
                     ),
                   ],
