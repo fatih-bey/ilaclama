@@ -1,4 +1,4 @@
-﻿import 'package:sqflite/sqflite.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DatabaseHelper {
@@ -17,10 +17,15 @@ class DatabaseHelper {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(path, version: 1, onCreate: _createDB);
+    return await openDatabase(
+      path,
+      version: 2,
+      onCreate: _createDB,
+      onUpgrade: _upgradeDB,
+    );
   }
 
-  Future _createDB(Database db, int version) async {
+  Future<void> _createDB(Database db, int version) async {
     await db.execute('''
 CREATE TABLE locations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -28,24 +33,44 @@ CREATE TABLE locations (
   longitude REAL NOT NULL,
   speed REAL NOT NULL,
   task_id INTEGER NOT NULL,
-  is_inside INTEGER NOT NULL
+  is_inside INTEGER NOT NULL,
+  timestamp TEXT
 )
 ''');
   }
 
+  Future<void> _upgradeDB(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE locations ADD COLUMN timestamp TEXT');
+    }
+  }
+
   Future<void> insertLocation(Map<String, dynamic> locationData) async {
     final db = await instance.database;
-    await db.insert('locations', locationData);
+    final data = Map<String, dynamic>.from(locationData);
+    data.putIfAbsent('timestamp', () => DateTime.now().toIso8601String());
+    await db.insert('locations', data);
   }
 
-  Future<List<Map<String, dynamic>>> getUnsyncedLocations() async {
+  Future<List>> getUnsyncedLocations() async {
     final db = await instance.database;
-    return await db.query('locations');
+    return await db.query('locations', orderBy: 'id ASC');
   }
 
+  Future<void> clearSyncedLocationsByIds(List<int> ids) async {
+    if (ids.isEmpty) return;
+    final db = await instance.database;
+    final placeholders = List.filled(ids.length, '?').join(',');
+    await db.delete(
+      'locations',
+      where: 'id IN ($placeholders)',
+      whereArgs: ids,
+    );
+  }
+
+  // Eski çağrılarla uyumluluk için bırakıldı
   Future<void> clearSyncedLocations() async {
     final db = await instance.database;
     await db.delete('locations');
   }
 }
-
