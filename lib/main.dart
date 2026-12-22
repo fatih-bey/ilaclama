@@ -913,7 +913,7 @@ class _MapScreenState extends State<MapScreen> {
       if (cizimModu) {
         cizilenNoktalar.clear();
         final hedef = zoneCenter ?? currentCenter;
-        mapController.move(hedef, 17.5);
+        mapController.move(hedef, 18.5);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Çizim modu açık: Haritaya dokunarak pafta köşelerini seçin.")),
         );
@@ -1540,9 +1540,13 @@ class _DashboardTabState extends State<DashboardTab> {
                 ),
               ),
             ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Container(
+          DraggableScrollableSheet(
+            initialChildSize: 0.38,
+            minChildSize: 0.10,
+            maxChildSize: 0.45,
+            builder: (context, scrollController) => SingleChildScrollView(
+              controller: scrollController,
+              child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(25),
               decoration: BoxDecoration(
@@ -1649,6 +1653,7 @@ class _DashboardTabState extends State<DashboardTab> {
                   const SizedBox(height: 10),
                 ],
               ),
+            ),
             ),
           ),
         ],
