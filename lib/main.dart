@@ -403,6 +403,8 @@ class _MapScreenState extends State<MapScreen> {
   List dynamicStreets = [];
   LatLng? zoneCenter;
   List<List<LatLng>> zonePolygons = [];
+  bool cizimModu = false;
+  List<LatLng> cizilenNoktalar = [];
   List<List<LatLng>> subPaftalar = [];
   int? seciliPaftaIndex;
   bool paftaBolunuyor = false;
@@ -906,6 +908,37 @@ class _MapScreenState extends State<MapScreen> {
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: widget.taskId)));
   }
   Future<void> _paftayaBolDialog() async {
+  void _kendimCizToggle() {
+    setState(() {
+      cizimModu = !cizimModu;
+      if (cizimModu) {
+        cizilenNoktalar.clear();
+        // Haritayi sokak duzeyine yaklastir
+        final hedef = zoneCenter ?? currentCenter;
+        mapController.move(hedef, 17.5);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Çizim modu açık: Haritaya dokunarak pafta köşelerini seçin.")),
+        );
+      }
+    });
+  }
+
+  void _cizimiKaydet() {
+    if (cizilenNoktalar.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("En az 3 köşe noktası seçmelisiniz.")),
+      );
+      return;
+    }
+    setState(() {
+      subPaftalar.add(List<LatLng>.from(cizilenNoktalar));
+      cizilenNoktalar.clear();
+      cizimModu = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Kendi paftanız kaydedildi! Göreve başlayabilirsiniz.")),
+    );
+  }
     if (zonePolygons.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Önce mahalle sınırı yüklenmeli.")));
       return;
@@ -942,6 +975,11 @@ class _MapScreenState extends State<MapScreen> {
             icon: paftaBolunuyor ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.grid_view),
             onPressed: paftaBolunuyor ? null : _paftayaBolDialog,
           ),
+          IconButton(
+            tooltip: "Kendim Çiz",
+            icon: Icon(cizimModu ? Icons.check_circle : Icons.edit_location_alt, color: cizimModu ? Colors.amberAccent : Colors.white),
+            onPressed: _kendimCizToggle,
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: ElevatedButton.icon(
@@ -975,7 +1013,15 @@ class _MapScreenState extends State<MapScreen> {
             colorFilter: isDark ? mapDarkFilter : const ColorFilter.mode(Colors.transparent, BlendMode.multiply),
             child: FlutterMap(
               mapController: mapController,
-              options: MapOptions(initialCenter: currentCenter, initialZoom: 18.0),
+              options: MapOptions(
+                initialCenter: currentCenter,
+                initialZoom: 18.0,
+                onTap: (tapPos, point) {
+                  if (cizimModu) {
+                    setState(() => cizilenNoktalar.add(point));
+                  }
+                },
+              ),
               children: [
                 TileLayer(
                   urlTemplate: mapLayerType == 'street'
@@ -986,6 +1032,32 @@ class _MapScreenState extends State<MapScreen> {
                 if (false)
                   TileLayer(
                     urlTemplate: 'https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid=YOUR_FAKE_KEY',
+                  ),
+                if (cizimModu && cizilenNoktalar.isNotEmpty)
+                  PolygonLayer(
+                    polygons: [
+                      Polygon(
+                        points: cizilenNoktalar,
+                        color: Colors.amber.withOpacity(0.25),
+                        borderColor: Colors.amberAccent,
+                        borderStrokeWidth: 3,
+                      ),
+                    ],
+                  ),
+                if (cizimModu && cizilenNoktalar.isNotEmpty)
+                  MarkerLayer(
+                    markers: cizilenNoktalar.map((p) => Marker(
+                      point: p,
+                      width: 14,
+                      height: 14,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.amberAccent,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.black, width: 2),
+                        ),
+                      ),
+                    )).toList(),
                   ),
                 if (subPaftalar.isNotEmpty)
                   PolygonLayer(
@@ -1000,9 +1072,9 @@ class _MapScreenState extends State<MapScreen> {
                     polygons: zonePolygons
                         .map((poly) => Polygon(
                               points: poly,
-                              color: Colors.red.withOpacity(0.15),
-                              borderColor: Colors.red,
-                              borderStrokeWidth: 3,
+                              color: Colors.redAccent.withOpacity(0.22),
+                              borderColor: Colors.redAccent,
+                              borderStrokeWidth: 5,
                             ))
                         .toList(),
                   ),
