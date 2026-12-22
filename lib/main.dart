@@ -397,7 +397,7 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   final MapController mapController = MapController();
   StreamSubscription<Position>? positionStream;
-  List> polylineHistory = [];
+  List polylineHistory = [];
   List<LatLng> routeToDestination = [];
   List dynamicStreets = [];
   LatLng? zoneCenter;
