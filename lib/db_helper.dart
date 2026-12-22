@@ -38,7 +38,7 @@ CREATE TABLE locations (
     await db.insert('locations', locationData);
   }
 
-  Future<List>> getUnsyncedLocations() async {
+  Future getUnsyncedLocations() async {
     final db = await instance.database;
     return await db.query('locations');
   }
