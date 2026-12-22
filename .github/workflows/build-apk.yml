@@ -29,9 +29,17 @@ jobs:
 
       - name: record paketi namespace duzeltmesi
         run: |
-          FILE=$(find /home/runner/.pub-cache/hosted/pub.dev/record-* -name "build.gradle" | head -n 1)
-          if [ -n "$FILE" ] && ! grep -q "namespace" "$FILE"; then
-            sed -i 's/android {/android {\n    namespace "com.llfbandit.record"/' "$FILE"
+          FILE=$(find "$HOME/.pub-cache" -path "*record-4.4.4/android/build.gradle" | head -n 1)
+          echo "Bulunan dosya: $FILE"
+          if [ -n "$FILE" ]; then
+            if ! grep -q "namespace" "$FILE"; then
+              sed -i '0,/android {/s//android {\n    namespace "com.llfbandit.record"/' "$FILE"
+            fi
+            echo "Guncellenen satirlar:"
+            grep -n -A 3 "android {" "$FILE"
+          else
+            echo "HATA: record build.gradle bulunamadi!"
+            exit 1
           fi
 
       - name: Release APK derle
