@@ -933,16 +933,15 @@ class _MapScreenState extends State<MapScreen> {
       0, 0, -1, 0, 255,
       0, 0, 0, 1, 0,
     ]);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text("Görev Takibi"),
+        actions: [
           IconButton(
             tooltip: "Paftaya Böl",
             icon: paftaBolunuyor ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.grid_view),
             onPressed: paftaBolunuyor ? null : _paftayaBolDialog,
           ),
-        actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: ElevatedButton.icon(
