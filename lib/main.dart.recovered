@@ -1,0 +1,1275 @@
+import 'dart:convert';
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:dio/dio.dart';
+import 'package:mobile_app/api_client.dart';
+import 'package:mobile_app/api_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:geolocator_android/geolocator_android.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'db_helper.dart';
+import 'screens/history_screen.dart';
+import 'screens/messages_screen.dart';
+import 'screens/vehicle_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/operations_screen.dart';
+
+const String API_URL = "https://test.gevezeler.com.tr/api";
+const Color kPrimaryColor = Color(0xFF00B4D8); // Cyan/Turquoise like the design
+const Color kAccentColor = Color(0xFFF59E0B);
+const Color kBgColor = Color(0xFFF5F7FA);
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+  await flutterLocalNotificationsPlugin.initialize(settings: initializationSettings);
+
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({Key? key}) : super(key: key);
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'İlaçlama Operasyon',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        primarySwatch: Colors.blue,
+        fontFamily: 'Roboto',
+        scaffoldBackgroundColor: Colors.white,
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        primarySwatch: Colors.blue,
+        fontFamily: 'Roboto',
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        cardColor: const Color(0xFF1E1E1E),
+        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+          backgroundColor: Color(0xFF1E1E1E),
+          selectedItemColor: Colors.blueAccent,
+          unselectedItemColor: Colors.grey,
+        ),
+      ),
+      home: const AuthScreen(),
+    );
+  }
+
+  Widget _buildMiniActionButton(IconData icon, Color color, bool isDark, VoidCallback onTap, {String? badge}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          if (badge != null && badge != "0")
+            Positioned(
+              right: -5, top: -5,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+            )
+        ],
+      ),
+    );
+  }
+}
+class DonutChartPainter extends CustomPainter {
+  final double progress;
+  final bool isDark;
+  DonutChartPainter({required this.progress, this.isDark = false});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double strokeWidth = 20.0;
+    Offset center = Offset(size.width / 2, size.height / 2);
+    double radius = (size.width - strokeWidth) / 2;
+
+    Paint bgPaint = Paint()
+      ..color = const Color(0xFFF87171) // Red for active/remaining
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    Paint progressPaint = Paint()
+      ..color = const Color(0xFF4ADE80) // Green for completed
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+
+    // Draw background (Red)
+    canvas.drawCircle(center, radius, bgPaint);
+
+    // Draw progress (Green)
+    double sweepAngle = 2 * math.pi * progress;
+    canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -math.pi / 2, sweepAngle, false, progressPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class TaskSelectionScreen extends StatefulWidget {
+  final bool showAppBar;
+  const TaskSelectionScreen({Key? key, this.showAppBar = false}) : super(key: key);
+  @override
+  _TaskSelectionScreenState createState() => _TaskSelectionScreenState();
+}
+
+class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
+  final Dio dio = getApiDio();
+  
+  List allDistricts = [];
+  List allNeighborhoods = [];
+  List allZones = [];
+  List allZoneStreets = [];
+
+  int? selectedDistrictId;
+  int? selectedNeighborhoodId;
+  int? selectedZoneId;
+  
+  Map<String, dynamic>? assignedTask;
+  bool isLoading = true;
+  int predefinedTaskId = 0;
+  List streets = [];
+  Timer? _notificationTimer;
+  int lastNotifiedTaskId = 0;
+  int lastNotifiedMessageId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    checkAssignedTask();
+    startNotificationChecker();
+  }
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
+  }
+  
+  Future<void> showNotification(String title, String body) async {
+    const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
+      'ilaclama_channel', 'İlaçlama Bildirimleri',
+      importance: Importance.max,
+      priority: Priority.high,
+      showWhen: false,
+    );
+    const NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
+    await flutterLocalNotificationsPlugin.show(id: 0, title: title, body: body, notificationDetails: platformChannelSpecifics);
+  }
+
+  void startNotificationChecker() {
+    _notificationTimer = Timer.periodic(const Duration(seconds: 15), (timer) async {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      int userId = prefs.getInt('user_id') ?? 0;
+      if (userId == 0) return;
+      
+      try {
+        // Check Tasks
+        var taskRes = await dio.get("$API_URL/get_my_task.php?user_id=$userId");
+        if (taskRes.data['status'] == 'success') {
+          int taskId = int.parse(taskRes.data['data']['id'].toString());
+          if (taskId != lastNotifiedTaskId && predefinedTaskId != taskId) {
+            lastNotifiedTaskId = taskId;
+            showNotification("Yeni Görev Atandı!", "Bölge: ${taskRes.data['data']['zone_name']}");
+            checkAssignedTask(); // Refresh UI
+          }
+        }
+      } catch(e) {}
+    });
+  }
+
+  void checkAssignedTask() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 0;
+    
+    try {
+      var response = await dio.get("$API_URL/get_my_task.php?user_id=$userId");
+      if (response.data['status'] == 'success') {
+        var data = response.data['data'];
+        setState(() {
+          assignedTask = data;
+          predefinedTaskId = int.parse(data['id'].toString());
+          streets = data['streets'] ?? [];
+          isLoading = false;
+        });
+      } else {
+        fetchLocations();
+      }
+    } catch(e) {
+      fetchLocations();
+    }
+  }
+
+  void fetchLocations() async {
+    try {
+      var response = await dio.get("$API_URL/get_locations.php");
+      if (response.data['status'] == 'success') {
+        setState(() {
+          allDistricts = response.data['data']['districts'];
+          allNeighborhoods = response.data['data']['neighborhoods'];
+          allZones = response.data['data']['zones'];
+          allZoneStreets = response.data['data']['zone_streets'] ?? [];
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() => isLoading = false);
+    }
+  }
+
+      void startTask(int? zoneId) async {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      int userId = prefs.getInt('user_id') ?? 0;
+  
+      if (predefinedTaskId != 0) {
+        Navigator.push(context, MaterialPageRoute(builder: (context) => MapScreen(taskId: predefinedTaskId, streets: streets)));
+        return;
+      }
+  
+      if (zoneId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Bölge seçmediniz!")));
+        return;
+      }
+      try {
+        var response = await dio.post("$API_URL/start_task.php", data: {
+          "user_id": userId,
+          "zone_id": zoneId
+        });
+        if (response.data['status'] == 'success') {
+          int taskId = int.parse(response.data['task_id'].toString());
+          var locRes = await dio.get("$API_URL/get_locations.php");
+          List str = [];
+          if (locRes.data['status'] == 'success') {
+             List allSt = locRes.data['data']['zone_streets'] ?? [];
+             str = allSt.where((s) => s['zone_id'] == zoneId).toList();
+          }
+          if (mounted) Navigator.push(context, MaterialPageRoute(builder: (context) => MapScreen(taskId: taskId, streets: str)));
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata 1: ${response.data['message']}")));
+        }
+      } catch(e) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata 2: $e")));
+      }
+    }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    Widget content;
+    if (assignedTask != null) {
+      content = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            elevation: 5,
+            child: Padding(
+              padding: const EdgeInsets.all(30.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+                    child: const Icon(Icons.map, size: 60, color: Colors.blue),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text("Yeni Göreviniz Hazır", style: TextStyle(fontSize: 16, color: Colors.grey)),
+                  const SizedBox(height: 10),
+                  Text("${assignedTask!['zone_name']}", style: const TextStyle(fontSize: 28, color: kPrimaryColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                  const SizedBox(height: 10),
+                  Text("${streets.length} Sokak İlaçlanacak", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 40),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text("GÖREVE BAŞLA", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      onPressed: () => startTask(null), 
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white)
+                    ),
+                  )
+                ]
+              ),
+            )
+          )
+        )
+      );
+    } else {
+      List filteredNeighborhoods = allNeighborhoods.where((n) => n['district_id'] == selectedDistrictId).toList();
+      List filteredZones = allZones.where((z) => z['neighborhood_id'] == selectedNeighborhoodId).toList();
+      List filteredStreets = allZoneStreets.where((s) => s['zone_id'] == selectedZoneId).toList();
+
+      content = Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DropdownButtonFormField<int>(
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "1. İlçe Seçin"),
+              value: selectedDistrictId,
+              items: allDistricts.map((d) => DropdownMenuItem<int>(value: int.parse(d['id'].toString()), child: Text(d['name']))).toList(),
+              onChanged: (val) => setState(() { selectedDistrictId = val; selectedNeighborhoodId = null; selectedZoneId = null; }),
+            ),
+            const SizedBox(height: 15),
+            DropdownButtonFormField<int>(
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "2. Mahalle Seçin"),
+              value: selectedNeighborhoodId,
+              items: filteredNeighborhoods.map((n) => DropdownMenuItem<int>(value: int.parse(n['id'].toString()), child: Text(n['name']))).toList(),
+              onChanged: selectedDistrictId == null ? null : (val) => setState(() { selectedNeighborhoodId = val; selectedZoneId = null; }),
+            ),
+            const SizedBox(height: 15),
+            DropdownButtonFormField<int>(
+              decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "3. Bölge Seçin"),
+              value: selectedZoneId,
+              items: filteredZones.map((z) => DropdownMenuItem<int>(value: int.parse(z['id'].toString()), child: Text(z['name']))).toList(),
+              onChanged: selectedNeighborhoodId == null ? null : (val) => setState(() => selectedZoneId = val),
+            ),
+            const SizedBox(height: 20),
+            
+            if (filteredStreets.isNotEmpty) ...[
+              const Text("Gidilecek Sokaklar:", style: TextStyle(fontWeight: FontWeight.bold, color: kPrimaryColor)),
+              const SizedBox(height: 10),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: filteredStreets.length,
+                  itemBuilder: (context, i) => Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.streetview, color: kPrimaryColor),
+                      title: Text(filteredStreets[i]['street_name']),
+                    ),
+                  ),
+                ),
+              ),
+            ] else const Spacer(),
+            
+            SizedBox(
+              height: 55,
+              child: ElevatedButton(
+                onPressed: selectedZoneId == null ? null : () => startTask(selectedZoneId), 
+                child: const Text("TURA BAŞLA", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))
+              ),
+            )
+          ],
+        ),
+      );
+    }
+
+    if (widget.showAppBar) {
+      return Scaffold(
+        backgroundColor: Colors.grey[100],
+        appBar: AppBar(title: const Text("Görev Seçimi")),
+        body: content,
+      );
+    } else {
+      return Scaffold(
+        backgroundColor: Colors.grey[100],
+        body: SafeArea(child: content),
+      );
+    }
+  }
+}
+
+// ==========================================
+// 5. HARİTA (GÖREV) EKRANI
+// ==========================================
+class MapScreen extends StatefulWidget {
+  final int taskId;
+  final List streets;
+  const MapScreen({Key? key, required this.taskId, required this.streets}) : super(key: key);
+  @override
+  _MapScreenState createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen> {
+  final MapController mapController = MapController();
+  StreamSubscription<Position>? positionStream;
+  List<LatLng> polylineCoordinates = [];
+  List<LatLng> routeToDestination = [];
+  List dynamicStreets = [];
+  LatLng? zoneCenter;
+  List<LatLng> zonePolygon = [];
+  double zoneRadiusKm = 1.5;
+  final Dio dio = getApiDio();
+  LatLng currentCenter = const LatLng(37.5753, 36.9228);
+  List completedStreets = [];
+  final FlutterTts flutterTts = FlutterTts();
+  final ImagePicker _picker = ImagePicker();
+  double currentSpeed = 0.0;
+  bool isTracking = false;
+  bool isMachineOn = false;
+  BluetoothDevice? connectedDevice;
+  StreamSubscription? bleSubscription;
+
+  double _calculateBearing(double startLat, double startLng, double destLat, double destLng) {
+    var startLatRad = startLat * (math.pi / 180.0);
+    var startLngRad = startLng * (math.pi / 180.0);
+    var destLatRad = destLat * (math.pi / 180.0);
+    var destLngRad = destLng * (math.pi / 180.0);
+
+    var y = math.sin(destLngRad - startLngRad) * math.cos(destLatRad);
+    var x = math.cos(startLatRad) * math.sin(destLatRad) -
+            math.sin(startLatRad) * math.cos(destLatRad) * math.cos(destLngRad - startLngRad);
+
+    var brng = math.atan2(y, x);
+    return (brng * 180.0 / math.pi + 360.0) % 360.0;
+  }
+
+  void showBleScanDialog() async {
+    await [Permission.bluetoothScan, Permission.bluetoothConnect, Permission.location].request();
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        FlutterBluePlus.startScan(timeout: const Duration(seconds: 4));
+        return AlertDialog(
+          title: const Text("İlaçlama Makineleri"),
+          content: SizedBox(
+            height: 300,
+            width: double.maxFinite,
+            child: StreamBuilder<List<ScanResult>>(
+              stream: FlutterBluePlus.scanResults,
+              builder: (c, snapshot) {
+                if (snapshot.hasData) {
+                  return ListView.builder(
+                    itemCount: snapshot.data!.length,
+                    itemBuilder: (c, i) {
+                      var res = snapshot.data![i];
+                      return ListTile(
+                        leading: const Icon(Icons.bluetooth),
+                        title: Text(res.device.platformName.isEmpty ? "Bilinmeyen Cihaz" : res.device.platformName),
+                        subtitle: Text(res.device.remoteId.toString()),
+                        onTap: () async {
+                          FlutterBluePlus.stopScan();
+                          Navigator.pop(ctx);
+                          connectToMachine(res.device);
+                        },
+                      );
+                    },
+                  );
+                }
+                return const Center(child: CircularProgressIndicator());
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () { FlutterBluePlus.stopScan(); Navigator.pop(ctx); }, child: const Text("İptal"))
+          ],
+        );
+      }
+    );
+  }
+
+  void connectToMachine(BluetoothDevice device) async {
+    setState(() => isMachineOn = false);
+    try {
+      await device.connect();
+      setState(() => connectedDevice = device);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${device.platformName} makinesine bağlanıldı!")));
+      
+      List<BluetoothService> services = await device.discoverServices();
+      for (var s in services) {
+        for (var c in s.characteristics) {
+          if (c.properties.notify || c.properties.read) {
+            await c.setNotifyValue(true);
+            bleSubscription = c.lastValueStream.listen((value) {
+               if (value.isNotEmpty) {
+                 bool isOn = value[0] == 1; // 1 = ON, 0 = OFF
+                 if (isMachineOn != isOn) {
+                   setState(() => isMachineOn = isOn);
+                   flutterTts.speak(isOn ? "İlaç pompası açıldı." : "İlaç pompası kapatıldı.");
+                 }
+               }
+            });
+            break; 
+          }
+        }
+      }
+    } catch(e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Bağlantı hatası!")));
+    }
+  }
+
+  @override
+  void dispose() {
+    bleSubscription?.cancel();
+    connectedDevice?.disconnect();
+    positionStream?.cancel();
+    super.dispose();
+  }
+
+  LatLngBounds _getPolygonBounds(List<LatLng> polygon) {
+    double minLat = polygon[0].latitude;
+    double maxLat = polygon[0].latitude;
+    double minLng = polygon[0].longitude;
+    double maxLng = polygon[0].longitude;
+    for (var p in polygon) {
+      if (p.latitude < minLat) minLat = p.latitude;
+      if (p.latitude > maxLat) maxLat = p.latitude;
+      if (p.longitude < minLng) minLng = p.longitude;
+      if (p.longitude > maxLng) maxLng = p.longitude;
+    }
+    return LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    initTts();
+    dynamicStreets = List.from(widget.streets);
+    fetchTaskDetails();
+    requestPermissions();
+
+    Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> result) {
+      if (!result.contains(ConnectivityResult.none)) {
+        syncOfflineLocations();
+      }
+    });
+  }
+
+  void fetchTaskDetails() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 0;
+    try {
+      var res = await dio.get("$API_URL/get_my_task.php?user_id=$userId");
+      if (res.data['status'] == 'success') {
+        var data = res.data['data'];
+        
+        // Fetch Polygon from Our Local DB (TKGM Data)
+        if (data['zone_id'] != null) {
+          try {
+            var nomRes = await dio.get("$API_URL/get_neighborhood_polygon.php?zone_id=${data['zone_id']}");
+            if (nomRes.data['status'] == 'success' && nomRes.data['geojson'] != null) {
+              var geo = nomRes.data['geojson'];
+              if (geo['type'] == 'Polygon') {
+                List coords = geo['coordinates'][0];
+                List<LatLng> polygon = [];
+                for (var point in coords) {
+                  polygon.add(LatLng(point[1], point[0])); // TKGM returns [lon, lat]
+                }
+                if (mounted) setState(() => zonePolygon = polygon);
+              } else if (geo['type'] == 'MultiPolygon') {
+                List coords = geo['coordinates'][0][0]; // Take the first largest polygon
+                List<LatLng> polygon = [];
+                for (var point in coords) {
+                  polygon.add(LatLng(point[1], point[0]));
+                }
+                if (mounted) setState(() => zonePolygon = polygon);
+              }
+              if (zonePolygon.isNotEmpty) {
+                Future.delayed(const Duration(milliseconds: 500), () {
+                  mapController.fitCamera(CameraFit.bounds(
+                    bounds: _getPolygonBounds(zonePolygon), 
+                    padding: const EdgeInsets.all(30.0)
+                  ));
+                });
+              }
+            } else {
+              print("TKGM Polygon not found for zone");
+            }
+          } catch (e) {
+            print("Error parsing local polygon: $e");
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            if (data['streets'] != null) {
+              dynamicStreets = data['streets'];
+            }
+            if (data['center_lat'] != null && data['center_lng'] != null) {
+              zoneCenter = LatLng(double.parse(data['center_lat'].toString()), double.parse(data['center_lng'].toString()));
+              zoneRadiusKm = double.parse((data['radius_km'] ?? 1.5).toString());
+              if (currentCenter.latitude != 37.5753) { // i.e. it has been fetched
+                 fetchRouteToZone(currentCenter, zoneCenter!);
+              }
+            }
+          });
+        }
+      }
+    } catch(e) {}
+  }
+
+  void initTts() async {
+    await flutterTts.setLanguage("tr-TR");
+    await flutterTts.setPitch(1.0);
+  }
+
+  void requestPermissions() async {
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+      startTracking();
+    }
+  }
+
+  Future<void> fetchRouteToZone(LatLng current, LatLng dest) async {
+    try {
+      var res = await dio.get("http://router.project-osrm.org/route/v1/driving/${current.longitude},${current.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson");
+      if (res.data['code'] == 'Ok') {
+        List coords = res.data['routes'][0]['geometry']['coordinates'];
+        setState(() {
+          routeToDestination = coords.map((c) => LatLng(double.parse(c[1].toString()), double.parse(c[0].toString()))).toList();
+        });
+      }
+    } catch(e) {}
+  }
+
+  void startTracking() async {
+    try {
+      Position? initialPos = await Geolocator.getLastKnownPosition();
+      initialPos ??= await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high, timeLimit: const Duration(seconds: 5));
+      setState(() {
+        currentCenter = LatLng(initialPos!.latitude, initialPos.longitude);
+        polylineCoordinates.add(currentCenter);
+      });
+      mapController.move(currentCenter, 18.0);
+      if (zoneCenter != null) {
+        fetchRouteToZone(currentCenter, zoneCenter!);
+      }
+      sendLocationToBackend(initialPos.latitude, initialPos.longitude, 0.0);
+    } catch (e) {}
+
+    LocationSettings locationSettings;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      locationSettings = AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+        forceLocationManager: true,
+        intervalDuration: const Duration(seconds: 3),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationText: "Arka planda konumunuzu takip ediliyor.",
+          notificationTitle: "İlaçlama Takip",
+          enableWakeLock: true,
+        )
+      );
+    } else {
+      locationSettings = const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      );
+    }
+    positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
+      LatLng currentLatLng = LatLng(position.latitude, position.longitude);
+      double speedKmH = position.speed * 3.6;
+
+        setState(() {
+          currentCenter = currentLatLng;
+          currentSpeed = speedKmH;
+          polylineCoordinates.add(currentLatLng);
+        });
+        if (isTracking) {
+          mapController.move(currentLatLng, 18.0); // Navigasyon zoom seviyesi
+          if (speedKmH > 5.0 && position.heading >= 0) {
+            try {
+               mapController.rotate(position.heading);
+            } catch(e) {}
+          }
+        }
+
+      if (speedKmH > 20.0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text("DİKKAT: Hız sınırını aştınız! Lütfen yavaşlayın.", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 2),
+        ));
+      }
+
+      sendLocationToBackend(position.latitude, position.longitude, speedKmH);
+    });
+  }
+
+  bool _isPointInPolygon(LatLng point, List<LatLng> polygon) {
+    if (polygon.isEmpty) return true; // Don't restrict if no polygon exists
+    int intersectCount = 0;
+    for (int j = 0; j < polygon.length - 1; j++) {
+      if (_rayCastIntersect(point, polygon[j], polygon[j + 1])) {
+        intersectCount++;
+      }
+    }
+    return (intersectCount % 2) == 1; // odd = inside, even = outside
+  }
+
+  bool _rayCastIntersect(LatLng point, LatLng vertA, LatLng vertB) {
+    double aY = vertA.latitude;
+    double bY = vertB.latitude;
+    double aX = vertA.longitude;
+    double bX = vertB.longitude;
+    double pY = point.latitude;
+    double pX = point.longitude;
+    if ((aY > pY && bY > pY) || (aY < pY && bY < pY) || (aX < pX && bX < pX)) {
+      return false;
+    }
+    double m = (aY == bY) ? 0 : (bX - aX) / (bY - aY);
+    double bee = -aY * m + aX;
+    double x = pY * m + bee;
+    return x > pX;
+  }
+
+  void sendLocationToBackend(double lat, double lng, double speed) async {
+    if (isMachineOn) {
+      for (var street in dynamicStreets) {
+        if (street['lat'] != null && street['lng'] != null && street['id'] != null) {
+          if (!completedStreets.contains(street['id'])) {
+            double sLat = double.parse(street['lat'].toString());
+            double sLng = double.parse(street['lng'].toString());
+            double dist = Geolocator.distanceBetween(lat, lng, sLat, sLng);
+            if (dist < 40.0) {
+               setState(() => completedStreets.add(street['id']));
+               dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+               flutterTts.speak("${street['street_name']} tamamlandı");
+            }
+          }
+        }
+      }
+    }
+
+    bool isInside = true;
+    if (zonePolygon.isNotEmpty) {
+      isInside = _isPointInPolygon(LatLng(lat, lng), zonePolygon);
+    }
+
+    Map<String, dynamic> newLoc = {
+      "latitude": lat,
+      "longitude": lng,
+      "speed": speed,
+      "is_inside": isInside ? 1 : 0,
+      "task_id": widget.taskId
+    };
+
+    // Her halükarda yerel veritabanına ekle
+    await DatabaseHelper.instance.insertLocation(newLoc);
+    
+    // Senkronizasyonu tetikle
+    syncOfflineLocations();
+  }
+
+  Future<void> syncOfflineLocations() async {
+    // connectivity_plus returns a List<ConnectivityResult> in version 6.0+
+    var connectivityResults = await Connectivity().checkConnectivity();
+    if (connectivityResults.contains(ConnectivityResult.none)) return;
+
+    List<Map<String, dynamic>> unsynced = await DatabaseHelper.instance.getUnsyncedLocations();
+    if (unsynced.isEmpty) return;
+
+    try {
+      var response = await dio.post("$API_URL/update_location.php", data: {
+        "task_id": widget.taskId,
+        "locations": unsynced.map((e) => {
+          "latitude": e['latitude'],
+          "longitude": e['longitude'],
+          "speed": e['speed'],
+          "is_inside": e['is_inside'],
+          "timestamp": DateTime.now().toIso8601String()
+        }).toList()
+      });
+      
+      if (response.data['status'] == 'success') {
+        await DatabaseHelper.instance.clearSyncedLocations();
+      }
+    } catch (e) {}
+  }
+
+  Future<void> _sendSOS() async {
+    bool confirm = await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("ACİL DURUM!"),
+        content: const Text("Merkeze SOS Panik alarmı göndermek istediğinize emin misiniz?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("İptal")),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true), 
+            child: const Text("EVET, GÖNDER", style: TextStyle(color: Colors.white))
+          ),
+        ],
+      )
+    ) ?? false;
+
+    if (!confirm) return;
+
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      int companyId = prefs.getInt('company_id') ?? 0;
+      var res = await dio.post('$API_URL/send_sos.php', data: {
+        "company_id": companyId,
+        "task_id": widget.taskId,
+        "message": "🚨 ŞOFÖR ACİL DURUM (SOS) BİLDİRDİ!"
+      });
+      if (res.data['status'] == 'success') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("SOS Sinyali Merkeze İletildi!", style: TextStyle(color: Colors.white)), backgroundColor: Colors.red));
+        flutterTts.speak("Acil durum sinyali merkeze iletildi.");
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: " + res.data['message'].toString())));
+      }
+    } catch(e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Sunucu Hatası: " + e.toString())));
+    }
+  }
+
+  void reportIssue() async {
+    final XFile? image = await _picker.pickImage(source: ImageSource.camera, imageQuality: 50);
+    if (image == null) return;
+    TextEditingController noteCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Olay Bildirimi"),
+        content: TextField(controller: noteCtrl, decoration: const InputDecoration(hintText: "Sorunu Yazın (Örn: Yol kapalı)"), maxLines: 3),
+        actions: [
+          TextButton(child: const Text("İptal"), onPressed: () => Navigator.pop(context)),
+          ElevatedButton(
+            child: const Text("Gönder"),
+            onPressed: () async {
+              Navigator.pop(context);
+              try {
+                FormData formData = FormData.fromMap({
+                  "task_id": widget.taskId,
+                  "latitude": currentCenter.latitude,
+                  "longitude": currentCenter.longitude,
+                  "note": noteCtrl.text,
+                  "photo": await MultipartFile.fromFile(image.path, filename: "photo.jpg"),
+                });
+                var response = await dio.post("$API_URL/upload_report.php", data: formData);
+                if (response.data['status'] == 'success') {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Bildirildi!"), backgroundColor: Colors.green));
+                }
+              } catch (e) {}
+            }
+          )
+        ],
+      )
+    );
+  }
+
+  void endTask() async {
+    bool confirm = await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Görevi Bitir"),
+        content: const Text("Bu görevi bitirmek istediğinize emin misiniz?"),
+        actions: [
+          TextButton(child: const Text("İptal"), onPressed: () => Navigator.pop(context, false)),
+          ElevatedButton(child: const Text("Bitir", style: TextStyle(color: Colors.white)), style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(context, true)),
+        ]
+      )
+    ) ?? false;
+
+    if (!confirm) return;
+
+    positionStream?.cancel();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove('active_task_id');
+    await dio.post("$API_URL/end_task.php", data: {"task_id": widget.taskId});
+    
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: widget.taskId)));
+  }
+
+  @override
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ColorFilter mapDarkFilter = const ColorFilter.matrix([
+      -1,  0,  0, 0, 255,
+       0, -1,  0, 0, 255,
+       0,  0, -1, 0, 255,
+       0,  0,  0, 1,   0,
+    ]);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Görev Takibi"),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.stop_circle, color: Colors.white),
+              label: const Text("Bitir"),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, elevation: 0),
+              onPressed: endTask
+            ),
+          )
+        ],
+      ),
+      floatingActionButton: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          FloatingActionButton(
+            heroTag: "track",
+            backgroundColor: isTracking ? Colors.green : Colors.grey,
+            child: const Icon(Icons.my_location),
+            onPressed: () {
+              setState(() {
+                isTracking = !isTracking;
+              });
+              if (isTracking) {
+                mapController.move(currentCenter, 18.0);
+              }
+            },
+          ),
+          const SizedBox(height: 10),
+          FloatingActionButton(
+            heroTag: "report",
+            backgroundColor: Colors.orange,
+            child: const Icon(Icons.warning_amber_rounded),
+            onPressed: reportIssue,
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          ColorFiltered(
+            colorFilter: isDark ? mapDarkFilter : const ColorFilter.mode(Colors.transparent, BlendMode.multiply),
+            child: FlutterMap(
+              mapController: mapController,
+            options: MapOptions(initialCenter: currentCenter, initialZoom: 18.0),
+            children: [
+              TileLayer(urlTemplate: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', userAgentPackageName: 'com.example.mobile_app'),
+              if (zonePolygon.isNotEmpty)
+                PolygonLayer(
+                  polygons: [
+                    Polygon(
+                      points: zonePolygon,
+                      color: Colors.red.withOpacity(0.15),
+                      borderColor: Colors.red,
+                      borderStrokeWidth: 3,
+                    )
+                  ]
+                ),
+              if (zoneCenter != null && zonePolygon.isEmpty)
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: zoneCenter!,
+                      color: Colors.blue.withOpacity(0.15),
+                      borderStrokeWidth: 2,
+                      borderColor: Colors.blueAccent,
+                      useRadiusInMeter: true,
+                      radius: zoneRadiusKm * 1000,
+                    )
+                  ],
+                ),
+              if (routeToDestination.isNotEmpty)
+                PolylineLayer(polylines: [Polyline(points: routeToDestination, color: Colors.blueAccent.withOpacity(0.5), strokeWidth: 8.0)]),
+              PolylineLayer(polylines: [Polyline(points: polylineCoordinates, color: Colors.blueAccent, strokeWidth: 5.0)]),
+              MarkerLayer(markers: [
+                Marker(
+                  point: currentCenter, 
+                  width: 60, height: 60,
+                  // Tries to load assets/car.png. If you don't have it, it will show a fallback icon.
+                  child: Image.asset(
+                      'assets/car.png',
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.blueAccent, width: 3),
+                          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 5, spreadRadius: 1)]
+                        ),
+                        child: const Icon(Icons.directions_car, color: Colors.blueAccent, size: 30)
+                      )
+                    )
+                ),
+                ...dynamicStreets.where((s) => s['lat'] != null && s['lng'] != null).map((s) => Marker(
+                  point: LatLng(double.parse(s['lat'].toString()), double.parse(s['lng'].toString())),
+                  width: 30, height: 30,
+                  child: Icon(Icons.flag, color: completedStreets.contains(s['id']) ? Colors.green : Colors.orange, size: 30),
+                )).toList()
+              ]),
+            ],
+          ),
+          ),
+          
+          // Floating HUD
+          Positioned(
+            top: 20, left: 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)]),
+                  child: Row(
+                    children: [
+                      Icon(Icons.speed, color: currentSpeed > 20 ? Colors.red : kPrimaryColor),
+                      const SizedBox(width: 8),
+                      Text("${currentSpeed.toStringAsFixed(1)} km/s", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: currentSpeed > 20 ? Colors.red : Colors.black87)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: showBleScanDialog,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(color: isMachineOn ? Colors.green : Colors.blue.shade600, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)]),
+                    child: Row(
+                      children: [
+                        Icon(isMachineOn ? Icons.bluetooth_connected : Icons.bluetooth_searching, color: Colors.white, size: 20),
+                        const SizedBox(width: 8),
+                        Text(connectedDevice != null ? (isMachineOn ? "Pompa Çalışıyor" : "Makine Bağlı (Pompa Kapalı)") : "Makineye Bağlan (BLE)", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          ),
+
+          // Floating Action Button for issue
+          Positioned(
+            top: 20, right: 20,
+            child: Column(
+              children: [
+                FloatingActionButton(
+                  heroTag: "sos",
+                  backgroundColor: Colors.red,
+                  child: const Icon(Icons.sos, color: Colors.white, size: 30),
+                  onPressed: () {
+                    _sendSOS();
+                  },
+                ),
+                const SizedBox(height: 10),
+                StreamBuilder<CompassEvent>(
+                  stream: FlutterCompass.events,
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData || zoneCenter == null) return const SizedBox();
+                    double? direction = snapshot.data!.heading;
+                    if (direction == null) return const SizedBox();
+                    
+                    double targetBearing = _calculateBearing(
+                      currentCenter.latitude, currentCenter.longitude, 
+                      zoneCenter!.latitude, zoneCenter!.longitude
+                    );
+                    
+                    double arrowRotation = targetBearing - direction;
+                    return Container(
+                      width: 56, height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 8)],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Transform.rotate(
+                            angle: arrowRotation * (math.pi / 180),
+                            child: const Icon(Icons.navigation, size: 30, color: Colors.blueAccent),
+                          ),
+                          const Text("HEDEF", style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold))
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 15),
+                FloatingActionButton(
+                  heroTag: "report",
+                  backgroundColor: Colors.orange,
+                  child: const Icon(Icons.warning_amber_rounded, color: Colors.white),
+                  onPressed: reportIssue,
+                ),
+              ],
+            )
+          ),
+          
+          // Elegant Bottom Sheet for Streets
+          if (dynamicStreets.isNotEmpty)
+            Positioned(
+              bottom: 0, left: 0, right: 0,
+              child: Container(
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.4),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+                  boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, -5))]
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 12),
+                      width: 40, height: 4,
+                      decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8.0),
+                      child: Text("Sokaklar", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: kPrimaryColor)),
+                    ),
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        itemCount: dynamicStreets.length,
+                        separatorBuilder: (c, i) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          var street = dynamicStreets[index];
+                          bool isCompleted = completedStreets.contains(street['id']);
+                          return ListTile(
+                            leading: Icon(isCompleted ? Icons.check_circle : Icons.radio_button_unchecked, color: isCompleted ? Colors.green : Colors.grey),
+                            title: Text(street['street_name'] ?? 'İsimsiz Sokak', style: TextStyle(decoration: isCompleted ? TextDecoration.lineThrough : null, fontWeight: isCompleted ? FontWeight.normal : FontWeight.w500)),
+                            onTap: () {
+                              if (!isCompleted && street['id'] != null) {
+                                setState(() => completedStreets.add(street['id']));
+                                dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+                                flutterTts.speak("${street['street_name']} tamamlandı");
+                              }
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            )
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// 6. GÖREV ÖZETİ (STATS) EKRANI
+// ==========================================
+class TaskSummaryScreen extends StatefulWidget {
+  final int taskId;
+  const TaskSummaryScreen({Key? key, required this.taskId}) : super(key: key);
+  @override
+  _TaskSummaryScreenState createState() => _TaskSummaryScreenState();
+}
+
+class _TaskSummaryScreenState extends State<TaskSummaryScreen> {
+  final Dio dio = getApiDio();
+  Map<String, dynamic>? stats;
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchStats();
+  }
+
+  void fetchStats() async {
+    try {
+      var res = await dio.get("$API_URL/get_stats.php?task_id=${widget.taskId}");
+      if (res.data['status'] == 'success') {
+        setState(() {
+          stats = res.data['data'];
+          isLoading = false;
+        });
+      }
+    } catch(e) {
+      setState(() => isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text("Görev Özeti")),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.verified_rounded, size: 100, color: Colors.green),
+              const SizedBox(height: 20),
+              const Text("Görev Tamamlandı!", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.green)),
+              const SizedBox(height: 10),
+              const Text("İşte bugünkü performansınız:", style: TextStyle(fontSize: 16, color: Colors.grey)),
+              const SizedBox(height: 40),
+              
+              if (stats != null) ...[
+                Row(
+                  children: [
+                    _buildStatCard(Icons.directions_run, "Mesafe", "${stats!['distance_km']} km", Colors.blue),
+                    const SizedBox(width: 15),
+                    _buildStatCard(Icons.timer, "Süre", "${stats!['duration']}", Colors.orange),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                Row(
+                  children: [
+                    _buildStatCard(Icons.speed, "Maks Hız", "${stats!['max_speed']} km/s", Colors.red),
+                    const SizedBox(width: 15),
+                    _buildStatCard(Icons.water_drop, "Harcanan İlaç", "${stats!['pesticide_used']} Lt", Colors.teal),
+                  ],
+                ),
+              ],
+              
+              const SizedBox(height: 50),
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.home),
+                  label: const Text("ANA EKRANA DÖN", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  onPressed: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const MainNavScreen()), (Route<dynamic> route) => false),
+                ),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard(IconData icon, String title, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.3))
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 40, color: color),
+            const SizedBox(height: 10),
+            Text(title, style: TextStyle(fontSize: 14, color: Colors.grey[700])),
+            const SizedBox(height: 5),
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}
