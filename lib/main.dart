@@ -773,7 +773,7 @@ class _MapScreenState extends State<MapScreen> {
     var connectivityResults = await Connectivity().checkConnectivity();
     if (connectivityResults.contains(ConnectivityResult.none)) return;
 
-    List> unsynced = await DatabaseHelper.instance.getUnsyncedLocations();
+    var unsynced = await DatabaseHelper.instance.getUnsyncedLocations();
     if (unsynced.isEmpty) return;
 
     try {
