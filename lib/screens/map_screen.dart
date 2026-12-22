@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -871,6 +872,9 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ],
                   ),
+                );
+              },
+            ),
           if (cizimModu)
             Positioned(
               left: 12,
@@ -926,9 +930,6 @@ class _MapScreenState extends State<MapScreen> {
                   ),
                 ),
               ),
-            ),
-                );
-              },
             ),
         ],
       ),
