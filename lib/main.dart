@@ -36,10 +36,8 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterL
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  const AndroidInitializationSettings initializationSettingsAndroid =
-      AndroidInitializationSettings('@mipmap/ic_launcher');
-  const InitializationSettings initializationSettings =
-      InitializationSettings(android: initializationSettingsAndroid);
+  const AndroidInitializationSettings initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const InitializationSettings initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
   runApp(const MyApp());
@@ -140,9 +138,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+    flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
     checkAssignedTask();
     startNotificationChecker();
   }
@@ -161,8 +157,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
       priority: Priority.high,
       showWhen: false,
     );
-    const NotificationDetails platformChannelSpecifics =
-        NotificationDetails(android: androidPlatformChannelSpecifics);
+    const NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
     await flutterLocalNotificationsPlugin.show(0, title, body, platformChannelSpecifics);
   }
 
@@ -178,7 +173,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
           int taskId = int.parse(taskRes.data['data']['id'].toString());
           if (taskId != lastNotifiedTaskId && predefinedTaskId != taskId) {
             lastNotifiedTaskId = taskId;
-            showNotification("Yeni Görev Atandı!", "Bölge: \${taskRes.data['data']['zone_name']}");
+            showNotification("Yeni Görev Atandı!", "Bölge: ${taskRes.data['data']['zone_name']}");
             checkAssignedTask();
           }
         }
@@ -194,14 +189,12 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
       var response = await dio.get("$API_URL/get_my_task.php?user_id=$userId");
       if (response.data['status'] == 'success') {
         var data = response.data['data'];
-        if (mounted) {
-          setState(() {
-            assignedTask = data;
-            predefinedTaskId = int.parse(data['id'].toString());
-            streets = data['streets'] ?? [];
-            isLoading = false;
-          });
-        }
+        setState(() {
+          assignedTask = data;
+          predefinedTaskId = int.parse(data['id'].toString());
+          streets = data['streets'] ?? [];
+          isLoading = false;
+        });
       } else {
         fetchLocations();
       }
@@ -212,8 +205,8 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
 
   void fetchLocations() async {
     try {
-      var response = await dio.get("\$API_URL/get_locations.php");
-      if (response.data['status'] == 'success' && mounted) {
+      var response = await dio.get("$API_URL/get_locations.php");
+      if (response.data['status'] == 'success') {
         setState(() {
           allDistricts = response.data['data']['districts'];
           allNeighborhoods = response.data['data']['neighborhoods'];
@@ -223,7 +216,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => isLoading = false);
+      setState(() => isLoading = false);
     }
   }
 
@@ -232,10 +225,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
     int userId = prefs.getInt('user_id') ?? 0;
 
     if (predefinedTaskId != 0) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => MapScreen(taskId: predefinedTaskId, streets: streets)),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (context) => MapScreen(taskId: predefinedTaskId, streets: streets)));
       return;
     }
 
@@ -244,30 +234,24 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
       return;
     }
     try {
-      var response = await dio.post("\$API_URL/start_task.php", data: {
+      var response = await dio.post("$API_URL/start_task.php", data: {
         "user_id": userId,
         "zone_id": zoneId,
       });
       if (response.data['status'] == 'success') {
         int taskId = int.parse(response.data['task_id'].toString());
-        var locRes = await dio.get("\$API_URL/get_locations.php");
+        var locRes = await dio.get("$API_URL/get_locations.php");
         List str = [];
         if (locRes.data['status'] == 'success') {
           List allSt = locRes.data['data']['zone_streets'] ?? [];
           str = allSt.where((s) => s['zone_id'] == zoneId).toList();
         }
-        if (mounted) {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => MapScreen(taskId: taskId, streets: str)),
-          );
-        }
+        if (mounted) Navigator.push(context, MaterialPageRoute(builder: (context) => MapScreen(taskId: taskId, streets: str)));
       } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Hata 1: \${response.data['message']}")));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata 1: ${response.data['message']}")));
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata 2: \$e")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata 2: $e")));
     }
   }
 
@@ -296,27 +280,20 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
                   const SizedBox(height: 20),
                   const Text("Yeni Göreviniz Hazır", style: TextStyle(fontSize: 16, color: Colors.grey)),
                   const SizedBox(height: 10),
-                  Text(
-                    "\${assignedTask!['zone_name']}",
-                    style: const TextStyle(fontSize: 28, color: kPrimaryColor, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                  ),
+                  Text("${assignedTask!['zone_name']}", style: const TextStyle(fontSize: 28, color: kPrimaryColor, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                   const SizedBox(height: 10),
-                  Text("\${streets.length} Sokak İlaçlanacak",
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+                  Text("${streets.length} Sokak İlaçlanacak", style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 40),
                   SizedBox(
                     width: double.infinity,
                     height: 55,
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text("GÖREVE BAŞLA",
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      label: const Text("GÖREVE BAŞLA", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       onPressed: () => startTask(null),
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green, foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
                     ),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -324,10 +301,8 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
         ),
       );
     } else {
-      List filteredNeighborhoods =
-          allNeighborhoods.where((n) => n['district_id'] == selectedDistrictId).toList();
-      List filteredZones =
-          allZones.where((z) => z['neighborhood_id'] == selectedNeighborhoodId).toList();
+      List filteredNeighborhoods = allNeighborhoods.where((n) => n['district_id'] == selectedDistrictId).toList();
+      List filteredZones = allZones.where((z) => z['neighborhood_id'] == selectedNeighborhoodId).toList();
       List filteredStreets = allZoneStreets.where((s) => s['zone_id'] == selectedZoneId).toList();
 
       content = Padding(
@@ -338,10 +313,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
             DropdownButtonFormField<int>(
               decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "1. İlçe Seçin"),
               value: selectedDistrictId,
-              items: allDistricts
-                  .map((d) => DropdownMenuItem<int>(
-                      value: int.parse(d['id'].toString()), child: Text(d['name'])))
-                  .toList(),
+              items: allDistricts.map((d) => DropdownMenuItem<int>(value: int.parse(d['id'].toString()), child: Text(d['name']))).toList(),
               onChanged: (val) => setState(() {
                 selectedDistrictId = val;
                 selectedNeighborhoodId = null;
@@ -352,10 +324,7 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
             DropdownButtonFormField<int>(
               decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "2. Mahalle Seçin"),
               value: selectedNeighborhoodId,
-              items: filteredNeighborhoods
-                  .map((n) => DropdownMenuItem<int>(
-                      value: int.parse(n['id'].toString()), child: Text(n['name'])))
-                  .toList(),
+              items: filteredNeighborhoods.map((n) => DropdownMenuItem<int>(value: int.parse(n['id'].toString()), child: Text(n['name']))).toList(),
               onChanged: selectedDistrictId == null
                   ? null
                   : (val) => setState(() {
@@ -367,18 +336,12 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
             DropdownButtonFormField<int>(
               decoration: const InputDecoration(border: OutlineInputBorder(), labelText: "3. Bölge Seçin"),
               value: selectedZoneId,
-              items: filteredZones
-                  .map((z) => DropdownMenuItem<int>(
-                      value: int.parse(z['id'].toString()), child: Text(z['name'])))
-                  .toList(),
-              onChanged: selectedNeighborhoodId == null
-                  ? null
-                  : (val) => setState(() => selectedZoneId = val),
+              items: filteredZones.map((z) => DropdownMenuItem<int>(value: int.parse(z['id'].toString()), child: Text(z['name']))).toList(),
+              onChanged: selectedNeighborhoodId == null ? null : (val) => setState(() => selectedZoneId = val),
             ),
             const SizedBox(height: 20),
             if (filteredStreets.isNotEmpty) ...[
-              const Text("Gidilecek Sokaklar:",
-                  style: TextStyle(fontWeight: FontWeight.bold, color: kPrimaryColor)),
+              const Text("Gidilecek Sokaklar:", style: TextStyle(fontWeight: FontWeight.bold, color: kPrimaryColor)),
               const SizedBox(height: 10),
               Expanded(
                 child: ListView.builder(
@@ -397,10 +360,9 @@ class _TaskSelectionScreenState extends State<TaskSelectionScreen> {
               height: 55,
               child: ElevatedButton(
                 onPressed: selectedZoneId == null ? null : () => startTask(selectedZoneId),
-                child: const Text("TURA BAŞLA",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                child: const Text("TURA BAŞLA", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               ),
-            )
+            ),
           ],
         ),
       );
@@ -471,7 +433,6 @@ class _MapScreenState extends State<MapScreen> {
 
   void showBleScanDialog() async {
     await [Permission.bluetoothScan, Permission.bluetoothConnect, Permission.location].request();
-    if (!mounted) return;
     showDialog(
       context: context,
       builder: (ctx) {
@@ -491,9 +452,7 @@ class _MapScreenState extends State<MapScreen> {
                       var res = snapshot.data![i];
                       return ListTile(
                         leading: const Icon(Icons.bluetooth),
-                        title: Text(res.device.platformName.isEmpty
-                            ? "Bilinmeyen Cihaz"
-                            : res.device.platformName),
+                        title: Text(res.device.platformName.isEmpty ? "Bilinmeyen Cihaz" : res.device.platformName),
                         subtitle: Text(res.device.remoteId.toString()),
                         onTap: () async {
                           FlutterBluePlus.stopScan();
@@ -515,7 +474,7 @@ class _MapScreenState extends State<MapScreen> {
                 Navigator.pop(ctx);
               },
               child: const Text("İptal"),
-            )
+            ),
           ],
         );
       },
@@ -527,8 +486,7 @@ class _MapScreenState extends State<MapScreen> {
     try {
       await device.connect();
       setState(() => connectedDevice = device);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text("\${device.platformName} makinesine bağlanıldı!")));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("${device.platformName} makinesine bağlanıldı!")));
 
       List<BluetoothService> services = await device.discoverServices();
       for (var s in services) {
@@ -604,4 +562,1135 @@ class _MapScreenState extends State<MapScreen> {
           try {
             var nomRes = await dio.get("$API_URL/get_neighborhood_polygon.php?zone_id=${data['zone_id']}");
             if (nomRes.data['status'] == 'success' && nomRes.data['geojson'] != null) {
-              var geo = nomRes.data['
+              var geo = nomRes.data['geojson'];
+              if (geo['type'] == 'Polygon') {
+                List coords = geo['coordinates'][0];
+                List<LatLng> polygon = [];
+                for (var point in coords) {
+                  polygon.add(LatLng(point[1], point[0]));
+                }
+                zonePolygons = [polygon];
+              } else if (geo['type'] == 'MultiPolygon') {
+                List coords = geo['coordinates'][0][0];
+                List<LatLng> polygon = [];
+                for (var point in coords) {
+                  polygon.add(LatLng(point[1], point[0]));
+                }
+                zonePolygons = [polygon];
+              }
+              if (zonePolygons.isNotEmpty) {
+                Future.delayed(const Duration(milliseconds: 500), () {
+                  mapController.fitCamera(
+                    CameraFit.bounds(
+                      bounds: _getPolygonBounds(zonePolygons),
+                      padding: const EdgeInsets.all(30.0),
+                    ),
+                  );
+                });
+              }
+            } else {
+              print("TKGM Polygon not found for zone");
+            }
+          } catch (e) {
+            print("Error parsing local polygon: $e");
+          }
+        }
+
+        if (mounted) {
+          setState(() {
+            if (data['streets'] != null) {
+              dynamicStreets = data['streets'];
+            }
+            if (data['center_lat'] != null && data['center_lng'] != null) {
+              zoneCenter = LatLng(double.parse(data['center_lat'].toString()), double.parse(data['center_lng'].toString()));
+              zoneRadiusKm = double.parse((data['radius_km'] ?? 1.5).toString());
+              if (currentCenter.latitude != 37.5753) {
+                fetchRouteToZone(currentCenter, zoneCenter!);
+              }
+            }
+          });
+        }
+      }
+    } catch (e) {}
+  }
+
+  void initTts() async {
+    await flutterTts.setLanguage("tr-TR");
+    await flutterTts.setPitch(1.0);
+  }
+
+  void requestPermissions() async {
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      permission = await Geolocator.requestPermission();
+    }
+    if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
+      startTracking();
+    }
+  }
+
+  Future<void> fetchRouteToZone(LatLng current, LatLng dest) async {
+    try {
+      var res = await dio.get("http://router.project-osrm.org/route/v1/driving/${current.longitude},${current.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson");
+      if (res.data['code'] == 'Ok') {
+        List coords = res.data['routes'][0]['geometry']['coordinates'];
+        setState(() {
+          routeToDestination = coords.map((c) => LatLng(double.parse(c[1].toString()), double.parse(c[0].toString()))).toList();
+        });
+      }
+    } catch (e) {}
+  }
+
+  void startTracking() async {
+    try {
+      Position? initialPos = await Geolocator.getLastKnownPosition();
+      initialPos ??= await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high, timeLimit: const Duration(seconds: 5));
+      setState(() {
+        currentCenter = LatLng(initialPos!.latitude, initialPos.longitude);
+        polylineHistory.add({"lat": currentCenter.latitude, "lng": currentCenter.longitude, "is_inside": false});
+      });
+      mapController.move(currentCenter, 18.0);
+      if (zoneCenter != null) {
+        fetchRouteToZone(currentCenter, zoneCenter!);
+      }
+      sendLocationToBackend(initialPos.latitude, initialPos.longitude, 0.0);
+    } catch (e) {}
+
+    LocationSettings locationSettings;
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      locationSettings = AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+        forceLocationManager: true,
+        intervalDuration: const Duration(seconds: 3),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationText: "Arka planda konumunuzu takip ediliyor.",
+          notificationTitle: "İlaçlama Takip",
+          enableWakeLock: true,
+        ),
+      );
+    } else {
+      locationSettings = const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      );
+    }
+    positionStream = Geolocator.getPositionStream(locationSettings: locationSettings).listen((Position position) {
+      LatLng currentLatLng = LatLng(position.latitude, position.longitude);
+      double speedKmH = position.speed * 3.6;
+
+      setState(() {
+        currentCenter = currentLatLng;
+        currentSpeed = speedKmH;
+        polylineHistory.add({"lat": currentLatLng.latitude, "lng": currentLatLng.longitude, "is_inside": false});
+      });
+      if (isTracking) {
+        mapController.move(currentLatLng, mapController.camera.zoom);
+        if (speedKmH > 5.0 && position.heading >= 0) {
+          try {
+            mapController.rotate(position.heading);
+          } catch (e) {}
+        }
+      }
+
+      if (speedKmH > 35.0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("DİKKAT: Hız sınırını aştınız! Lütfen yavaşlayın.", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      sendLocationToBackend(position.latitude, position.longitude, speedKmH);
+    });
+  }
+
+  bool _isPointInPolygon(LatLng point, List<LatLng> polygon) {
+    if (polygon.isEmpty) return true;
+    int intersectCount = 0;
+    for (int j = 0; j < polygon.length - 1; j++) {
+      if (_rayCastIntersect(point, polygon[j], polygon[j + 1])) {
+        intersectCount++;
+      }
+    }
+    return (intersectCount % 2) == 1;
+  }
+
+  bool _rayCastIntersect(LatLng point, LatLng vertA, LatLng vertB) {
+    double aY = vertA.latitude;
+    double bY = vertB.latitude;
+    double aX = vertA.longitude;
+    double bX = vertB.longitude;
+    double pY = point.latitude;
+    double pX = point.longitude;
+    if ((aY > pY && bY > pY) || (aY < pY && bY < pY) || (aX < pX && bX < pX)) {
+      return false;
+    }
+    double m = (aY == bY) ? 0 : (bX - aX) / (bY - aY);
+    double bee = -aY * m + aX;
+    double x = pY * m + bee;
+    return x > pX;
+  }
+
+  void sendLocationToBackend(double lat, double lng, double speed) async {
+    if (isMachineOn) {
+      for (var street in dynamicStreets) {
+        if (street['lat'] != null && street['lng'] != null && street['id'] != null) {
+          if (!completedStreets.contains(street['id'])) {
+            double sLat = double.parse(street['lat'].toString());
+            double sLng = double.parse(street['lng'].toString());
+            double dist = Geolocator.distanceBetween(lat, lng, sLat, sLng);
+            if (dist < 40.0) {
+              setState(() => completedStreets.add(street['id']));
+              dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+              flutterTts.speak("${street['street_name']} tamamlandı");
+            }
+          }
+        }
+      }
+    }
+
+    bool isInside = true;
+    if (zonePolygons.isNotEmpty) {
+      isInside = zonePolygons.any((poly) => _isPointInPolygon(LatLng(lat, lng), poly));
+    }
+
+    Map<String, dynamic> newLoc = {
+      "latitude": lat,
+      "longitude": lng,
+      "speed": speed,
+      "is_inside": isInside ? 1 : 0,
+      "task_id": widget.taskId,
+    };
+
+    await DatabaseHelper.instance.insertLocation(newLoc);
+    syncOfflineLocations();
+  }
+
+  Future<void> syncOfflineLocations() async {
+    var connectivityResults = await Connectivity().checkConnectivity();
+    if (connectivityResults.contains(ConnectivityResult.none)) return;
+
+    List> unsynced = await DatabaseHelper.instance.getUnsyncedLocations();
+    if (unsynced.isEmpty) return;
+
+    try {
+      var response = await dio.post("$API_URL/update_location.php", data: {
+        "task_id": widget.taskId,
+        "locations": unsynced
+            .map((e) => {
+                  "latitude": e['latitude'],
+                  "longitude": e['longitude'],
+                  "speed": e['speed'],
+                  "is_inside": e['is_inside'],
+                  "timestamp": DateTime.now().toIso8601String(),
+                })
+            .toList(),
+      });
+
+      if (response.data['status'] == 'success') {
+        await DatabaseHelper.instance.clearSyncedLocations();
+      }
+    } catch (e) {}
+  }
+
+  Future<void> _sendSOS() async {
+    bool confirm = await showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text("ACİL DURUM!"),
+            content: const Text("Merkeze SOS Panik alarmı göndermek istediğinize emin misiniz?"),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("İptal")),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text("EVET, GÖNDER", style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm) return;
+
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      int companyId = prefs.getInt('company_id') ?? 0;
+      var res = await dio.post('$API_URL/send_sos.php', data: {
+        "company_id": companyId,
+        "task_id": widget.taskId,
+        "message": "🚨 ŞOFÖR ACİL DURUM (SOS) BİLDİRDİ!",
+      });
+      if (res.data['status'] == 'success') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("SOS Sinyali Merkeze İletildi!", style: TextStyle(color: Colors.white)), backgroundColor: Colors.red),
+        );
+        flutterTts.speak("Acil durum sinyali merkeze iletildi.");
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: ${res.data['message']}")));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Sunucu Hatası: $e")));
+    }
+  }
+
+  void reportIssue() async {
+    final XFile? image = await _picker.pickImage(source: ImageSource.camera, imageQuality: 50);
+    if (image == null) return;
+    TextEditingController noteCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Olay Bildirimi"),
+        content: TextField(controller: noteCtrl, decoration: const InputDecoration(hintText: "Sorunu Yazın (Örn: Yol kapalı)"), maxLines: 3),
+        actions: [
+          TextButton(child: const Text("İptal"), onPressed: () => Navigator.pop(context)),
+          ElevatedButton(
+            child: const Text("Gönder"),
+            onPressed: () async {
+              Navigator.pop(context);
+              try {
+                FormData formData = FormData.fromMap({
+                  "task_id": widget.taskId,
+                  "latitude": currentCenter.latitude,
+                  "longitude": currentCenter.longitude,
+                  "note": noteCtrl.text,
+                  "photo": await MultipartFile.fromFile(image.path, filename: "photo.jpg"),
+                });
+                var response = await dio.post("$API_URL/upload_report.php", data: formData);
+                if (response.data['status'] == 'success') {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Bildirildi!"), backgroundColor: Colors.green));
+                }
+              } catch (e) {}
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  void endTask() async {
+    bool confirm = await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text("Görevi Bitir"),
+            content: const Text("Bu görevi bitirmek istediğinize emin misiniz?"),
+            actions: [
+              TextButton(child: const Text("İptal"), onPressed: () => Navigator.pop(context, false)),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text("Bitir", style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm) return;
+
+    positionStream?.cancel();
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    await prefs.remove('active_task_id');
+    await dio.post("$API_URL/end_task.php", data: {"task_id": widget.taskId});
+
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: widget.taskId)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ColorFilter mapDarkFilter = const ColorFilter.matrix([
+      -1, 0, 0, 0, 255,
+      0, -1, 0, 0, 255,
+      0, 0, -1, 0, 255,
+      0, 0, 0, 1, 0,
+    ]);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Görev Takibi"),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.stop_circle, color: Colors.white),
+              label: const Text("Bitir"),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, elevation: 0),
+              onPressed: endTask,
+            ),
+          ),
+        ],
+      ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).size.height * 0.15),
+        child: FloatingActionButton(
+          heroTag: "track",
+          backgroundColor: isTracking ? Colors.green : Colors.grey,
+          child: const Icon(Icons.my_location),
+          onPressed: () {
+            setState(() {
+              isTracking = !isTracking;
+            });
+            if (isTracking) {
+              mapController.move(currentCenter, 18.0);
+            }
+          },
+        ),
+      ),
+      body: Stack(
+        children: [
+          ColorFiltered(
+            colorFilter: isDark ? mapDarkFilter : const ColorFilter.mode(Colors.transparent, BlendMode.multiply),
+            child: FlutterMap(
+              mapController: mapController,
+              options: MapOptions(initialCenter: currentCenter, initialZoom: 18.0),
+              children: [
+                TileLayer(
+                  urlTemplate: mapLayerType == 'street'
+                      ? 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'
+                      : 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+                  userAgentPackageName: 'com.example.mobile_app',
+                ),
+                if (showRainRadar)
+                  TileLayer(
+                    urlTemplate: 'https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid=YOUR_FAKE_KEY',
+                  ),
+                if (zonePolygons.isNotEmpty)
+                  PolygonLayer(
+                    polygons: zonePolygons
+                        .map((poly) => Polygon(
+                              points: poly,
+                              color: Colors.red.withOpacity(0.15),
+                              borderColor: Colors.red,
+                              borderStrokeWidth: 3,
+                            ))
+                        .toList(),
+                  ),
+                if (zoneCenter != null && zonePolygons.isEmpty)
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: zoneCenter!,
+                        color: Colors.blue.withOpacity(0.15),
+                        borderStrokeWidth: 2,
+                        borderColor: Colors.blueAccent,
+                        useRadiusInMeter: true,
+                        radius: zoneRadiusKm * 1000,
+                      ),
+                    ],
+                  ),
+                if (routeToDestination.isNotEmpty)
+                  PolylineLayer(
+                    polylines: [Polyline(points: routeToDestination, color: Colors.blueAccent.withOpacity(0.5), strokeWidth: 8.0)],
+                  ),
+                PolylineLayer(
+                  polylines: polylineHistory.length < 2
+                      ? <Polyline>[]
+                      : List.generate(polylineHistory.length - 1, (i) {
+                          return Polyline(
+                            points: [
+                              LatLng(polylineHistory[i]['lat'] as double, polylineHistory[i]['lng'] as double),
+                              LatLng(polylineHistory[i + 1]['lat'] as double, polylineHistory[i + 1]['lng'] as double),
+                            ],
+                            color: polylineHistory[i]['is_inside'] == true ? Colors.green : Colors.grey.withOpacity(0.5),
+                            strokeWidth: polylineHistory[i]['is_inside'] == true ? 6.0 : 4.0,
+                          );
+                        }).toList(),
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: currentCenter,
+                      width: 30,
+                      height: 30,
+                      child: Image.asset(
+                        'assets/car.png',
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.blueAccent, width: 3),
+                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 5, spreadRadius: 1)],
+                          ),
+                          child: const Icon(Icons.directions_car, color: Colors.blueAccent, size: 30),
+                        ),
+                      ),
+                    ),
+                    ...dynamicStreets.where((s) => s['lat'] != null && s['lng'] != null).map(
+                          (s) => Marker(
+                            point: LatLng(double.parse(s['lat'].toString()), double.parse(s['lng'].toString())),
+                            width: 30,
+                            height: 30,
+                            child: Icon(Icons.flag, color: completedStreets.contains(s['id']) ? Colors.green : Colors.orange, size: 30),
+                          ),
+                        ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: 10,
+            left: 10,
+            child: Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: isDark ? const Color(0xFF1E1E1E).withOpacity(0.9) : Colors.white.withOpacity(0.9),
+                border: Border.all(color: currentSpeed > 35.0 ? Colors.red : (currentSpeed > 5.0 ? Colors.green : Colors.blue), width: 3),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    currentSpeed.toStringAsFixed(0),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: currentSpeed > 35.0 ? Colors.red : (isDark ? Colors.white : Colors.black87)),
+                  ),
+                  const Text("km/h", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+          if (dynamicStreets.isNotEmpty)
+            DraggableScrollableSheet(
+              initialChildSize: 0.12,
+              minChildSize: 0.10,
+              maxChildSize: 0.50,
+              builder: (BuildContext context, ScrollController scrollController) {
+                return Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+                    boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 15, offset: Offset(0, -5))],
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(vertical: 12),
+                        width: 50,
+                        height: 5,
+                        decoration: BoxDecoration(color: Colors.grey[400], borderRadius: BorderRadius.circular(5)),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 4.0),
+                        child: Text("Sokak Listesi (Yukarı Kaydır)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kPrimaryColor)),
+                      ),
+                      Expanded(
+                        child: ListView.separated(
+                          controller: scrollController,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
+                          itemCount: dynamicStreets.length,
+                          separatorBuilder: (c, i) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            var street = dynamicStreets[index];
+                            bool isCompleted = completedStreets.contains(street['id']);
+                            return ListTile(
+                              dense: true,
+                              leading: Icon(isCompleted ? Icons.check_circle : Icons.radio_button_unchecked, color: isCompleted ? Colors.green : Colors.grey),
+                              title: Text(
+                                street['street_name'] ?? 'İsimsiz Sokak',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  decoration: isCompleted ? TextDecoration.lineThrough : null,
+                                  fontWeight: isCompleted ? FontWeight.normal : FontWeight.w600,
+                                ),
+                              ),
+                              onTap: () {
+                                if (!isCompleted && street['id'] != null) {
+                                  setState(() => completedStreets.add(street['id']));
+                                  dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+                                  flutterTts.speak("${street['street_name'] ?? 'Sokak'} tamamlandı");
+                                }
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// 6. GÖREV ÖZETİ (STATS) EKRANI
+// ==========================================
+class TaskSummaryScreen extends StatefulWidget {
+  final int taskId;
+  const TaskSummaryScreen({Key? key, required this.taskId}) : super(key: key);
+  @override
+  _TaskSummaryScreenState createState() => _TaskSummaryScreenState();
+}
+
+class _TaskSummaryScreenState extends State<TaskSummaryScreen> {
+  final Dio dio = getApiDio();
+  Map<String, dynamic>? stats;
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchStats();
+  }
+
+  void fetchStats() async {
+    try {
+      var res = await dio.get("$API_URL/get_stats.php?task_id=${widget.taskId}");
+      if (res.data['status'] == 'success') {
+        setState(() {
+          stats = res.data['data'];
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() => isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(title: const Text("Görev Özeti")),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.verified_rounded, size: 100, color: Colors.green),
+              const SizedBox(height: 20),
+              const Text("Görev Tamamlandı!", style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.green)),
+              const SizedBox(height: 10),
+              const Text("İşte bugünkü performansınız:", style: TextStyle(fontSize: 16, color: Colors.grey)),
+              const SizedBox(height: 40),
+              if (stats != null) ...[
+                Row(
+                  children: [
+                    _buildStatCard(Icons.directions_run, "Mesafe", "${stats!['distance_km']} km", Colors.blue),
+                    const SizedBox(width: 15),
+                    _buildStatCard(Icons.timer, "Süre", "${stats!['duration']}", Colors.orange),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                Row(
+                  children: [
+                    _buildStatCard(Icons.speed, "Maks Hız", "${stats!['max_speed']} km/s", Colors.red),
+                    const SizedBox(width: 15),
+                    _buildStatCard(Icons.water_drop, "Harcanan İlaç", "${stats!['pesticide_used']} Lt", Colors.teal),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 50),
+              SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.home),
+                  label: const Text("ANA EKRANA DÖN", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  onPressed: () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const MainNavScreen()), (Route<dynamic> route) => false),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard(IconData icon, String title, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: color.withOpacity(0.3)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 40, color: color),
+            const SizedBox(height: 10),
+            Text(title, style: TextStyle(fontSize: 14, color: Colors.grey[700])),
+            const SizedBox(height: 5),
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class DashboardTab extends StatefulWidget {
+  const DashboardTab({Key? key}) : super(key: key);
+  @override
+  _DashboardTabState createState() => _DashboardTabState();
+}
+
+class _DashboardTabState extends State<DashboardTab> {
+  final Dio dio = getApiDio();
+  Map<String, dynamic>? dashboardData;
+  LatLng? currentCenter;
+  StreamSubscription<Position>? positionStream;
+  bool isOnline = true;
+  StreamSubscription<List<ConnectivityResult>>? connectivityStream;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchDashboard();
+    _initLocation();
+
+    Connectivity().checkConnectivity().then((result) {
+      if (mounted) setState(() => isOnline = !result.contains(ConnectivityResult.none));
+    });
+    connectivityStream = Connectivity().onConnectivityChanged.listen((result) {
+      if (mounted) setState(() => isOnline = !result.contains(ConnectivityResult.none));
+    });
+  }
+
+  @override
+  void dispose() {
+    positionStream?.cancel();
+    connectivityStream?.cancel();
+    super.dispose();
+  }
+
+  void _initLocation() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return;
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) return;
+    }
+    Position pos = await Geolocator.getCurrentPosition();
+    if (mounted) setState(() => currentCenter = LatLng(pos.latitude, pos.longitude));
+
+    positionStream = Geolocator.getPositionStream().listen((Position position) {
+      if (mounted) setState(() => currentCenter = LatLng(position.latitude, position.longitude));
+    });
+  }
+
+  void fetchDashboard() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 0;
+    try {
+      var res = await dio.get("$API_URL/get_driver_dashboard.php?user_id=$userId");
+      if (res.data['status'] == 'success') {
+        if (mounted) setState(() => dashboardData = res.data['data']);
+      }
+    } catch (e) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    int activeTasks = int.tryParse(dashboardData?['active_tasks']?.toString() ?? '0') ?? 0;
+    double progress = activeTasks > 0 ? 0.3 : 1.0;
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF121212) : Colors.white,
+      body: Stack(
+        children: [
+          if (currentCenter != null)
+            FlutterMap(
+              options: MapOptions(
+                initialCenter: currentCenter!,
+                initialZoom: 16.0,
+                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.gevezeler.ilaclama',
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: currentCenter!,
+                      width: 30,
+                      height: 30,
+                      child: Image.asset(
+                        'assets/car.png',
+                        errorBuilder: (c, e, s) => Container(
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.blue, width: 3),
+                            boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 5)],
+                          ),
+                          child: const Icon(Icons.directions_car, color: Colors.blue),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          else
+            Container(
+              color: Colors.grey.shade200,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
+          Positioned(
+            top: 50,
+            left: 20,
+            right: 20,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E1E1E).withOpacity(0.9) : Colors.white.withOpacity(0.9),
+                borderRadius: BorderRadius.circular(30),
+                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, 10))],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("${dashboardData?['greeting'] ?? 'Merhaba'},", style: TextStyle(fontSize: 14, color: isDark ? Colors.grey.shade400 : Colors.black54)),
+                      Text("${dashboardData?['name'] ?? 'Yükleniyor...'}", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isOnline ? (isDark ? Colors.green.withOpacity(0.2) : Colors.green.shade50) : (isDark ? Colors.red.withOpacity(0.2) : Colors.red.shade50),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(width: 8, height: 8, decoration: BoxDecoration(color: isOnline ? Colors.green : Colors.red, shape: BoxShape.circle)),
+                        const SizedBox(width: 6),
+                        Text(isOnline ? "Çevrimiçi" : "Çevrimdışı", style: TextStyle(color: isOnline ? Colors.green : Colors.red, fontWeight: FontWeight.bold, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (dashboardData != null && dashboardData!['team_info'] != null)
+            Positioned(
+              top: 130,
+              left: 20,
+              right: 20,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.blueAccent.withOpacity(0.9),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10)],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.people_alt, color: isDark ? const Color(0xFF1E1E1E) : Colors.white, size: 16),
+                      const SizedBox(width: 8),
+                      Text("${dashboardData!['team_info']}", style: TextStyle(color: isDark ? const Color(0xFF1E1E1E) : Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(35)),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20, offset: Offset(0, -5))],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 50, height: 5, decoration: BoxDecoration(color: isDark ? Colors.grey.shade700 : Colors.grey.shade300, borderRadius: BorderRadius.circular(10))),
+                  const SizedBox(height: 25),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 60,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.push(context, MaterialPageRoute(builder: (context) => const Scaffold(appBar: null, body: TaskSelectionScreen(showAppBar: true))));
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        elevation: 5,
+                        shadowColor: Colors.blue.withOpacity(0.5),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.play_arrow_rounded, size: 28, color: Colors.white),
+                          SizedBox(width: 10),
+                          Text("YENİ GÖREVE BAŞLA", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1.2)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        try {
+                          final prefs = await SharedPreferences.getInstance();
+                          final userId = prefs.getInt('user_id') ?? 2;
+                          final url = 'https://test.gevezeler.com.tr/pafta_bol.php?driver_id=$userId';
+                          Navigator.push(context, MaterialPageRoute(builder: (context) => WebViewScreen(url: url)));
+                        } catch (e) {
+                          debugPrint(e.toString());
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.purple.shade600,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        elevation: 4,
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.grid_on, size: 24, color: Colors.white),
+                          SizedBox(width: 10),
+                          Text("Saha Şefi: Pafta Böl", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: CustomPaint(
+                              painter: DonutChartPainter(progress: progress, isDark: isDark),
+                              child: Center(child: Text("$activeTasks", style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                            ),
+                          ),
+                          const SizedBox(width: 15),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text("Günlük İlerleme", style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87)),
+                              Text(activeTasks > 0 ? "Göreviniz devam ediyor" : "Bekleyen görev yok", style: TextStyle(fontSize: 12, color: isDark ? Colors.grey.shade400 : Colors.black54)),
+                            ],
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          _buildMiniActionButton(Icons.history, Colors.purple, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const HistoryScreen()))),
+                          const SizedBox(width: 10),
+                          _buildMiniActionButton(
+                            Icons.chat_bubble,
+                            Colors.orange,
+                            () => Navigator.push(context, MaterialPageRoute(builder: (context) => const MessagesScreen())).then((_) => fetchDashboard()),
+                            badge: dashboardData?['unread_messages']?.toString(),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniActionButton(IconData icon, Color color, VoidCallback onTap, {String? badge}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: color.withOpacity(0.1), shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          if (badge != null && badge != "0")
+            Positioned(
+              right: -5,
+              top: -5,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({Key? key}) : super(key: key);
+  @override
+  _AuthScreenState createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _checkLogin();
+  }
+
+  _checkLogin() async {
+    SharedPreferences prefs = await SharedPreferences.getInstance();
+    int userId = prefs.getInt('user_id') ?? 0;
+    if (userId != 0) {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const MainNavScreen()));
+    } else {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const LoginScreen()));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
+  }
+}
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({Key? key}) : super(key: key);
+  @override
+  _LoginScreenState createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isLoading = false;
+
+  void _login() async {
+    setState(() => _isLoading = true);
+    try {
+      final dio = getApiDio();
+      final response = await dio.post('$API_URL/login.php', data: {
+        'phone': _phoneController.text.trim(),
+        'password': _passwordController.text.trim(),
+      });
+      if (response.data['status'] == 'success') {
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('user_id', int.parse(response.data['data']['id'].toString()));
+        if (response.data['data']['company_id'] != null) {
+          await prefs.setInt('company_id', int.parse(response.data['data']['company_id'].toString()));
+        }
+        await prefs.setString('role', response.data['data']['role'].toString());
+        await prefs.setString('name', response.data['data']['name'].toString());
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const MainNavScreen()));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(response.data['message'] ?? 'Hata')));
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bağlantı hatası: $e')));
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.security, size: 80, color: Colors.blue),
+              const SizedBox(height: 30),
+              TextField(
+                controller: _phoneController,
+                decoration: const InputDecoration(labelText: 'Telefon Numarası', border: OutlineInputBorder()),
+                keyboardType: TextInputType.phone,
+              ),
+              const SizedBox(height: 15),
+              TextField(
+                controller: _passwordController,
+                decoration: const InputDecoration(labelText: 'Şifre', border: OutlineInputBorder()),
+                obscureText: true,
+              ),
+              const SizedBox(height: 30),
+              _isLoading
+                  ? const CircularProgressIndicator()
+                  : ElevatedButton(
+                      onPressed: _login,
+                      style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                      child: const Text('Giriş Yap', style: TextStyle(fontSize: 18)),
+                    ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MainNavScreen extends StatefulWidget {
+  const MainNavScreen({Key? key}) : super(key: key);
+  @override
+  _MainNavScreenState createState() => _MainNavScreenState();
+}
+
+class _MainNavScreenState extends State<MainNavScreen> {
+  int _currentIndex = 0;
+  final List<Widget> _screens = [
+    const DashboardTab(),
+    const TaskSelectionScreen(showAppBar: true),
+    const OperationScreen(),
+    const ProfileScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      body: _screens[_currentIndex],
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+        type: BottomNavigationBarType.fixed,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        selectedItemColor: Colors.blueAccent,
+        unselectedItemColor: Colors.grey,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Ana Ekran'),
+          BottomNavigationBarItem(icon: Icon(Icons.list_alt), label: 'İşlemler'),
+          BottomNavigationBarItem(icon: Icon(Icons.directions_car), label: 'Araç'),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
+        ],
+      ),
+    );
+  }
+}
