@@ -1,0 +1,45 @@
+name: Build Flutter Release APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Bagimliliklari yukle
+        run: flutter pub get
+
+      - name: Imza anahtarini hazirla (Keystore)
+        if: env.KEYSTORE_BASE64 != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/app/release.jks
+
+      - name: Release APK derle
+        run: flutter build apk --release
+
+      - name: APK dosyasini yukle (Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ilaclama-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
