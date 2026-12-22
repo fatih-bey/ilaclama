@@ -38,6 +38,7 @@ class _MapScreenState extends State<MapScreen> {
   LatLng? zoneCenter;
   List<List<LatLng>> zonePolygons = [];
   bool cizimModu = false;
+  bool gezinmeModu = true;
   List<LatLng> cizilenNoktalar = [];
   List<List<LatLng>> subPaftalar = [];
   int? seciliPaftaIndex;
@@ -546,10 +547,11 @@ class _MapScreenState extends State<MapScreen> {
       cizimModu = !cizimModu;
       if (cizimModu) {
         cizilenNoktalar.clear();
+        gezinmeModu = true;
         final hedef = zoneCenter ?? currentCenter;
         mapController.move(hedef, 18.5);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Çizim modu açık: Haritaya dokunarak pafta köşelerini seçin.")),
+          const SnackBar(content: Text("Çizim modu açık: Önce haritada gezinin, sonra 'Nokta Ekle'ye geçin.")),
         );
       }
     });
@@ -566,6 +568,7 @@ class _MapScreenState extends State<MapScreen> {
       subPaftalar.add(List<LatLng>.from(cizilenNoktalar));
       cizilenNoktalar.clear();
       cizimModu = false;
+      gezinmeModu = true;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Kendi paftanız kaydedildi! Göreve başlayabilirsiniz.")),
@@ -651,7 +654,7 @@ class _MapScreenState extends State<MapScreen> {
                 initialCenter: currentCenter,
                 initialZoom: 18.0,
                 onTap: (tapPos, point) {
-                  if (cizimModu) {
+                  if (cizimModu && !gezinmeModu) {
                     setState(() => cizilenNoktalar.add(point));
                   }
                 },
@@ -868,6 +871,62 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ],
                   ),
+          if (cizimModu)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 24,
+              child: Material(
+                elevation: 8,
+                borderRadius: BorderRadius.circular(16),
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: gezinmeModu ? Colors.blueGrey : Colors.amber.shade700,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                          ),
+                          icon: Icon(gezinmeModu ? Icons.pan_tool_alt : Icons.add_location_alt, size: 18),
+                          label: Text(gezinmeModu ? "Gezin" : "Nokta Ekle", style: const TextStyle(fontSize: 13)),
+                          onPressed: () => setState(() => gezinmeModu = !gezinmeModu),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: "Geri Al",
+                        icon: const Icon(Icons.undo),
+                        onPressed: cizilenNoktalar.isEmpty
+                            ? null
+                            : () => setState(() => cizilenNoktalar.removeLast()),
+                      ),
+                      IconButton(
+                        tooltip: "Temizle",
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        onPressed: cizilenNoktalar.isEmpty
+                            ? null
+                            : () => setState(() => cizilenNoktalar.clear()),
+                      ),
+                      const SizedBox(width: 4),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.shade600,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        ),
+                        icon: const Icon(Icons.check, size: 18),
+                        label: Text("Kaydet (${cizilenNoktalar.length})", style: const TextStyle(fontSize: 13)),
+                        onPressed: cizilenNoktalar.length < 3 ? null : _cizimiKaydet,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
                 );
               },
             ),
