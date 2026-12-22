@@ -22,21 +22,3 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
-
-subprojects {
-    afterEvaluate {
-        if (project.hasProperty("android")) {
-            val android = project.extensions.findByName("android")
-            if (android != null) {
-                try {
-                    val getNamespace = android.javaClass.getMethod("getNamespace")
-                    if (getNamespace.invoke(android) == null) {
-                        val setNamespace = android.javaClass.getMethod("setNamespace", String::class.java)
-                        setNamespace.invoke(android, project.group.toString().ifEmpty { "com.example.${project.name}" })
-                    }
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
-}
