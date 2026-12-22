@@ -1,3 +1,4 @@
+import 'pafta_bolucu.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
@@ -402,6 +403,9 @@ class _MapScreenState extends State<MapScreen> {
   List dynamicStreets = [];
   LatLng? zoneCenter;
   List<List<LatLng>> zonePolygons = [];
+  List<List<LatLng>> subPaftalar = [];
+  int? seciliPaftaIndex;
+  bool paftaBolunuyor = false;
   double zoneRadiusKm = 1.5;
   final Dio dio = getApiDio();
   LatLng currentCenter = const LatLng(37.5753, 36.9228);
@@ -409,7 +413,7 @@ class _MapScreenState extends State<MapScreen> {
   final FlutterTts flutterTts = FlutterTts();
   final ImagePicker _picker = ImagePicker();
   double currentSpeed = 0.0;
-  bool isTracking = false;
+  bool isTracking = true;
   bool isMachineOn = false;
   String mapLayerType = 'street';
   bool showRainRadar = false;
@@ -682,7 +686,8 @@ class _MapScreenState extends State<MapScreen> {
       setState(() {
         currentCenter = currentLatLng;
         currentSpeed = speedKmH;
-        polylineHistory.add({"lat": currentLatLng.latitude, "lng": currentLatLng.longitude, "is_inside": false});
+        bool isInside = zonePolygons.any((poly) => _isPointInPolygon(currentLatLng, poly));
+        polylineHistory.add({"lat": currentLatLng.latitude, "lng": currentLatLng.longitude, "is_inside": isInside});
       });
       if (isTracking) {
         mapController.move(currentLatLng, mapController.camera.zoom);
@@ -900,6 +905,24 @@ class _MapScreenState extends State<MapScreen> {
 
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => TaskSummaryScreen(taskId: widget.taskId)));
   }
+  Future<void> _paftayaBolDialog() async {
+    if (zonePolygons.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Önce mahalle sınırı yüklenmeli.")));
+      return;
+    }
+    int? secim = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text("Kaç paftaya bölünsün?"),
+        children: [2, 3, 4].map((n) => SimpleDialogOption(onPressed: () => Navigator.pop(ctx, n), child: Text("$n Pafta (Sadece Yerleşim)"))).toList(),
+      ),
+    );
+    if (secim == null) return;
+    setState(() => paftaBolunuyor = true);
+    final sonuc = await PaftaBolucu.bol(zonePolygons.first, secim);
+    setState(() { paftaBolunuyor = false; subPaftalar = sonuc; });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(sonuc.isEmpty ? "Yerleşim alanı bulunamadı." : "${sonuc.length} pafta oluşturuldu!")));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -914,6 +937,11 @@ class _MapScreenState extends State<MapScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Görev Takibi"),
+          IconButton(
+            tooltip: "Paftaya Böl",
+            icon: paftaBolunuyor ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.grid_view),
+            onPressed: paftaBolunuyor ? null : _paftayaBolDialog,
+          ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
@@ -956,9 +984,17 @@ class _MapScreenState extends State<MapScreen> {
                       : 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
                   userAgentPackageName: 'com.example.mobile_app',
                 ),
-                if (showRainRadar)
+                if (false)
                   TileLayer(
                     urlTemplate: 'https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid=YOUR_FAKE_KEY',
+                  ),
+                if (subPaftalar.isNotEmpty)
+                  PolygonLayer(
+                    polygons: subPaftalar.asMap().entries.map((e) {
+                      final colors = [Colors.blue, Colors.orange, Colors.purple, Colors.teal];
+                      final c = colors[e.key % colors.length];
+                      return Polygon(points: e.value, color: c.withOpacity(0.20), borderColor: c, borderStrokeWidth: 3);
+                    }).toList(),
                   ),
                 if (zonePolygons.isNotEmpty)
                   PolygonLayer(
