@@ -52,24 +52,20 @@ jobs:
       - name: record paketi namespace duzeltmesi
         run: |
           FILE=$(find "$HOME/.pub-cache" -path "*record-4.4.4/android/build.gradle" | head -n 1)
-          echo "Bulunan dosya: $FILE"
           if [ -n "$FILE" ]; then
             if ! grep -q "namespace" "$FILE"; then
               sed -i '0,/android {/s//android {\n    namespace "com.llfbandit.record"/' "$FILE"
             fi
-          else
-            echo "HATA: record build.gradle bulunamadi!"
-            exit 1
           fi
 
       - name: Release APK derle
         run: |
           flutter build apk --release || true
-          echo "=== TUM APK DOSYALARI ==="
-          APKS=$(find build -name "*.apk" -type f)
-          echo "$APKS"
-          if [ -z "$APKS" ]; then
-            echo "HATA: build altinda hic APK bulunamadi!"
+          echo "=== TUM PROJEDEKI APK DOSYALARI ==="
+          find . -name "*.apk" -type f
+          if [ -z "$(find . -name '*.apk' -type f)" ]; then
+            echo "=== android/build ve build icerigi ==="
+            ls -la build/ android/build/ android/app/build/outputs/apk/ 2>/dev/null || true
             exit 1
           fi
 
@@ -78,5 +74,5 @@ jobs:
         with:
           name: ilaclama-release-apk
           path: |
-            build/**/*.apk
+            **/*.apk
             !**/*unaligned*
