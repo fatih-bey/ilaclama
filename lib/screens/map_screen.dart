@@ -277,10 +277,15 @@ class _MapScreenState extends State<MapScreen> {
         options: Options(headers: {"X-Kumanda-Token": "b10e0502ab92172d6c6f85256c320c5174d0e7a7195e8101"}),
       );
       if (resp.statusCode == 200 && resp.data != null && resp.data!.isNotEmpty) {
+        await _audioPlayer.setVolume(1.0);
         await _audioPlayer.play(BytesSource(Uint8List.fromList(resp.data!)));
         return;
       }
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("TTS Hata: $e"), duration: const Duration(seconds: 3)));
+      }
+    }
     await flutterTts.speak(metin);
   }
 
@@ -288,6 +293,7 @@ class _MapScreenState extends State<MapScreen> {
     await flutterTts.setLanguage("tr-TR");
     await flutterTts.setPitch(0.88);
     await flutterTts.setSpeechRate(0.45);
+    await flutterTts.setVolume(1.0);
   }
 
   void requestPermissions() async {
@@ -651,7 +657,11 @@ class _MapScreenState extends State<MapScreen> {
         });
       }
       await DatabaseHelper.instance.clearSyncedStreets();
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("TTS Hata: $e"), duration: const Duration(seconds: 3)));
+      }
+    }
   }
 
   Future<void> _aiAsistanDialog() async {
@@ -777,7 +787,11 @@ class _MapScreenState extends State<MapScreen> {
           );
           mapController.move(hedefKonum, 16.5);
         }
-      } catch (_) {}
+      } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("TTS Hata: $e"), duration: const Duration(seconds: 3)));
+      }
+    }
     }
 
     if (komut.aksiyon == 'bol_ve_baslat' && komut.paftaSayisi != null) {
