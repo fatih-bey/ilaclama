@@ -50,7 +50,7 @@ jobs:
 
       - name: Release APK derle
         run: |
-          flutter build apk --release || true
+          flutter build apk --release
           echo "=== BULUNAN APK DOSYALARI ==="
           find . -name "*.apk" -type f
 
