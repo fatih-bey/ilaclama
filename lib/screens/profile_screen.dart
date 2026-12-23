@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     SharedPreferences prefs = await SharedPreferences.getInstance();
     currentUserId = prefs.getInt('user_id') ?? 0;
     try {
-      var res = await getApiDio().get("https://test.gevezeler.com.tr/api/get_driver_dashboard.php?user_id=\$currentUserId");
+      var res = await getApiDio().get("https://test.gevezeler.com.tr/api/get_driver_dashboard.php?user_id=$currentUserId");
       if (res.data['status'] == 'success') {
         if (mounted) {
           setState(() {
@@ -77,7 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     String photoUrl = userData != null && userData!['photo'] != ""
-        ? "https://test.gevezeler.com.tr/uploads/\${userData!['photo']}"
+        ? "https://test.gevezeler.com.tr/uploads/${userData!['photo']}"
         : "";
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;

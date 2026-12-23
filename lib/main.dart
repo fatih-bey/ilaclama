@@ -572,7 +572,7 @@ class _DashboardTabState extends State<DashboardTab> {
               options: MapOptions(
                 initialCenter: currentCenter!,
                 initialZoom: 16.0,
-                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                interactionOptions: const InteractionOptions(flags: InteractiveFlag.all),
               ),
               children: [
                 TileLayer(
