@@ -4,12 +4,11 @@ import 'package:mobile_app/pafta_bolucu.dart';
 
 void main() {
   group('PaftaBolucu.enUygunBaslangic testleri', () {
-    test('Boş sokak/nokta listesinde null veya güvenli değer döndürme', () {
-      final sonuc = PaftaBolucu.enUygunBaslangic(
-        [],
-        const LatLng(37.5847, 36.9371), // Kahramanmaraş merkez
-      );
-      expect(sonuc, isNull);
+    test('Boş sokak/nokta listesinde mevcut konumu döndürme', () {
+      const mevcutKonum = LatLng(37.5847, 36.9371);
+      final sonuc = PaftaBolucu.enUygunBaslangic([], mevcutKonum);
+      expect(sonuc.latitude, closeTo(mevcutKonum.latitude, 0.0001));
+      expect(sonuc.longitude, closeTo(mevcutKonum.longitude, 0.0001));
     });
 
     test('Tek nokta verildiğinde doğrudan o noktayı döndürme', () {
@@ -18,8 +17,7 @@ void main() {
         [tekNokta],
         const LatLng(37.5800, 36.9300),
       );
-      expect(sonuc, isNotNull);
-      expect(sonuc!.latitude, closeTo(tekNokta.latitude, 0.0001));
+      expect(sonuc.latitude, closeTo(tekNokta.latitude, 0.0001));
       expect(sonuc.longitude, closeTo(tekNokta.longitude, 0.0001));
     });
 
@@ -34,8 +32,7 @@ void main() {
         aracKonumu,
       );
 
-      expect(sonuc, isNotNull);
-      expect(sonuc!.latitude, closeTo(yakinNokta.latitude, 0.0001));
+      expect(sonuc.latitude, closeTo(yakinNokta.latitude, 0.0001));
       expect(sonuc.longitude, closeTo(yakinNokta.longitude, 0.0001));
     });
   });

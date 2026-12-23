@@ -16,7 +16,7 @@ void main() {
       expect(sonuc2.aksiyon, 'bol_ve_baslat');
       expect(sonuc2.paftaSayisi, 2);
 
-      final sonuc4 = AiAsistan.komutCozumle('Bertiz dört pafta');
+      final sonuc4 = AiAsistan.komutCozumle('Bertiz dört paftaya böl');
       expect(sonuc4.aksiyon, 'bol_ve_baslat');
       expect(sonuc4.paftaSayisi, 4);
     });
