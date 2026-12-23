@@ -638,50 +638,69 @@ class _MapScreenState extends State<MapScreen> {
     }
 
     String algilanan = "";
+    bool basladi = false;
+    bool kapandi = false;
+
     final sonucMetin = await showDialog<String>(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
       builder: (ctx) {
-        bool dinliyor = true;
-        speech.listen(
-          localeId: 'tr_TR',
-          onResult: (val) {
-            algilanan = val.recognizedWords;
-          },
-        );
         return StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.auto_awesome, color: Colors.amber),
-                SizedBox(width: 8),
-                Text("AI Asistan"),
+          builder: (ctx, setDialogState) {
+            if (!basladi) {
+              basladi = true;
+              speech.listen(
+                localeId: 'tr_TR',
+                listenFor: const Duration(seconds: 12),
+                pauseFor: const Duration(seconds: 2),
+                onResult: (val) {
+                  algilanan = val.recognizedWords;
+                  if (ctx.mounted) {
+                    setDialogState(() {});
+                  }
+                  if (val.finalResult && !kapandi && algilanan.trim().isNotEmpty) {
+                    kapandi = true;
+                    speech.stop();
+                    Navigator.pop(ctx, algilanan.trim());
+                  }
+                },
+              );
+            }
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.auto_awesome, color: Colors.amber),
+                  SizedBox(width: 8),
+                  Text("AI Asistan"),
+                ],
+              ),
+              content: Text(
+                algilanan.isEmpty
+                    ? "Dinliyorum... Örn: 'Yavuz Selim 2 paftaya böl ve başlat'"
+                    : algilanan,
+                style: const TextStyle(fontSize: 16),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () async {
+                    kapandi = true;
+                    await speech.stop();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  child: const Text("İptal"),
+                ),
+                ElevatedButton.icon(
+                  icon: const Icon(Icons.send),
+                  label: const Text("Çalıştır"),
+                  onPressed: () async {
+                    kapandi = true;
+                    await speech.stop();
+                    if (ctx.mounted) Navigator.pop(ctx, algilanan.trim());
+                  },
+                ),
               ],
-            ),
-            content: Text(
-              algilanan.isEmpty
-                  ? "Dinliyorum... Örn: 'Yavuz Selim 3 paftaya böl ve başlat'"
-                  : algilanan,
-              style: const TextStyle(fontSize: 16),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () async {
-                  await speech.stop();
-                  Navigator.pop(ctx);
-                },
-                child: const Text("İptal"),
-              ),
-              ElevatedButton.icon(
-                icon: Icon(dinliyor ? Icons.stop : Icons.send),
-                label: const Text("Uygula"),
-                onPressed: () async {
-                  await speech.stop();
-                  Navigator.pop(ctx, algilanan.trim());
-                },
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -696,16 +715,18 @@ class _MapScreenState extends State<MapScreen> {
       final idx = komut.secilenPaftaNo! - 1;
       if (idx >= 0 && idx < subPaftalar.length) {
         final baslangic = PaftaBolucu.enUygunBaslangic(subPaftalar[idx], currentCenter);
-        fetchRouteToZone(currentCenter, baslangic);
+        await fetchRouteToZone(currentCenter, baslangic);
         mapController.move(baslangic, 17.5);
-        flutterTts.stop(); flutterTts.speak("${komut.secilenPaftaNo} numaralı pafta başlangıç noktasına rota çiziliyor");
+        await flutterTts.stop();
+        flutterTts.speak("${komut.secilenPaftaNo} numaralı pafta başlangıç noktasına rota çiziliyor");
       } else {
-        flutterTts.stop(); flutterTts.speak("Belirttiğiniz numarada pafta bulunamadı");
+        await flutterTts.stop();
+        flutterTts.speak("Belirttiğiniz numarada pafta bulunamadı");
       }
       return;
     }
 
-    // 2. Durum: "Yavuz Selim 3 paftaya böl ve başlat" veya sadece mahalle/adres
+    // 2. Durum: Mahalle / adres + pafta bölme
     LatLng? hedefKonum = zoneCenter;
     if (komut.mahalle != null && komut.mahalle!.isNotEmpty) {
       try {
@@ -742,25 +763,28 @@ class _MapScreenState extends State<MapScreen> {
         });
         if (bolunen.isNotEmpty) {
           final baslangic = PaftaBolucu.enUygunBaslangic(bolunen.first, currentCenter);
-          fetchRouteToZone(currentCenter, baslangic);
+          await fetchRouteToZone(currentCenter, baslangic);
           mapController.move(baslangic, 17.0);
-          flutterTts.stop(); flutterTts.speak("${bolunen.length} pafta oluşturuldu. Konumunuza en yakın 1 numaralı pafta başlangıç noktasına rota çiziliyor");
+          await flutterTts.stop();
+          flutterTts.speak("${bolunen.length} pafta oluşturuldu. 1 numaralı paftaya rota çiziliyor");
         } else {
-          flutterTts.stop(); flutterTts.speak("Pafta bölme işlemi tamamlanamadı");
+          await flutterTts.stop();
+          flutterTts.speak("Pafta bölme işlemi tamamlanamadı");
         }
       } else if (hedefKonum != null) {
-        fetchRouteToZone(currentCenter, hedefKonum);
-        flutterTts.stop(); flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+        await fetchRouteToZone(currentCenter, hedefKonum);
+        await flutterTts.stop();
+        flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
       }
       return;
     }
 
     if (hedefKonum != null) {
-      fetchRouteToZone(currentCenter, hedefKonum);
-      flutterTts.stop(); flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+      await fetchRouteToZone(currentCenter, hedefKonum);
+      await flutterTts.stop();
+      flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
     }
   }
-
   Future<void> _adresAraDialog() async {
     final controller = TextEditingController();
     final speech = stt.SpeechToText();
