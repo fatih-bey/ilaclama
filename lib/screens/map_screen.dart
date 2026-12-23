@@ -260,7 +260,8 @@ class _MapScreenState extends State<MapScreen> {
 
   void initTts() async {
     await flutterTts.setLanguage("tr-TR");
-    await flutterTts.setPitch(1.0);
+    await flutterTts.setPitch(0.88);
+    await flutterTts.setSpeechRate(0.45);
   }
 
   void requestPermissions() async {
