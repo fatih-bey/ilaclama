@@ -388,7 +388,7 @@ class _MapScreenState extends State<MapScreen> {
             double dist = Geolocator.distanceBetween(lat, lng, sLat, sLng);
             if (dist < 40.0) {
               setState(() => completedStreets.add(street['id']));
-              dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+              _sokakTamamlaGonder(street['id']);
               flutterTts.speak("${street['street_name']} tamamlandı");
             }
           }
@@ -601,6 +601,29 @@ class _MapScreenState extends State<MapScreen> {
     final sonuc = await PaftaBolucu.bol(zonePolygons.first, secim);
     setState(() { paftaBolunuyor = false; subPaftalar = sonuc; });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(sonuc.isEmpty ? "Yerleşim alanı bulunamadı." : "${sonuc.length} pafta oluşturuldu!")));
+  }
+
+  Future<void> _sokakTamamlaGonder(int streetId) async {
+    try {
+      await dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": streetId});
+      await _offlineSokaklariGonder();
+    } catch (_) {
+      await DatabaseHelper.instance.insertCompletedStreet(widget.taskId, streetId);
+    }
+  }
+
+  Future<void> _offlineSokaklariGonder() async {
+    try {
+      final bekleyenler = await DatabaseHelper.instance.getUnsyncedStreets();
+      if (bekleyenler.isEmpty) return;
+      for (final s in bekleyenler) {
+        await dio.post("$API_URL/complete_street.php", data: {
+          "task_id": s['task_id'],
+          "street_id": s['street_id'],
+        });
+      }
+      await DatabaseHelper.instance.clearSyncedStreets();
+    } catch (_) {}
   }
 
   Future<void> _adresAraDialog() async {
@@ -1024,7 +1047,7 @@ class _MapScreenState extends State<MapScreen> {
                               onTap: () {
                                 if (!isCompleted && street['id'] != null) {
                                   setState(() => completedStreets.add(street['id']));
-                                  dio.post("$API_URL/complete_street.php", data: {"task_id": widget.taskId, "street_id": street['id']});
+                                  _sokakTamamlaGonder(street['id']);
                                   flutterTts.speak("${street['street_name'] ?? 'Sokak'} tamamlandı");
                                 }
                               },
