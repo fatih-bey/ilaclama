@@ -58,6 +58,17 @@ jobs:
             fi
           fi
 
+      - name: Statik kod analizi (flutter analyze)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Birim testleri calistir (flutter test)
+        run: |
+          if [ -d "test" ] && [ -n "$(find test -name '*_test.dart' -type f)" ]; then
+            flutter test
+          else
+            echo "Henuz birim test dosyasi (*_test.dart) bulunamadi, adim atlandi."
+          fi
+
       - name: Release APK derle
         run: |
           flutter build apk --release || true
