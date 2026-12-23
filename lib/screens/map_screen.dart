@@ -1,3 +1,4 @@
+import '../ai_asistan.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter/foundation.dart';
 import 'dart:async';
@@ -626,6 +627,140 @@ class _MapScreenState extends State<MapScreen> {
     } catch (_) {}
   }
 
+  Future<void> _aiAsistanDialog() async {
+    final speech = stt.SpeechToText();
+    final hazir = await speech.initialize();
+    if (!hazir) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Mikrofon izni gerekli veya ses tanıma kullanılamıyor.")),
+      );
+      return;
+    }
+
+    String algilanan = "";
+    final sonucMetin = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        bool dinliyor = true;
+        speech.listen(
+          localeId: 'tr_TR',
+          onResult: (val) {
+            algilanan = val.recognizedWords;
+          },
+        );
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.auto_awesome, color: Colors.amber),
+                SizedBox(width: 8),
+                Text("AI Asistan"),
+              ],
+            ),
+            content: Text(
+              algilanan.isEmpty
+                  ? "Dinliyorum... Örn: 'Yavuz Selim 3 paftaya böl ve başlat'"
+                  : algilanan,
+              style: const TextStyle(fontSize: 16),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () async {
+                  await speech.stop();
+                  Navigator.pop(ctx);
+                },
+                child: const Text("İptal"),
+              ),
+              ElevatedButton.icon(
+                icon: Icon(dinliyor ? Icons.stop : Icons.send),
+                label: const Text("Uygula"),
+                onPressed: () async {
+                  await speech.stop();
+                  Navigator.pop(ctx, algilanan.trim());
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    await speech.stop();
+    if (sonucMetin == null || sonucMetin.isEmpty) return;
+
+    final komut = AiAsistan.komutCozumle(sonucMetin);
+
+    // 1. Durum: "2 numaralı paftaya git"
+    if (komut.aksiyon == 'pafta_sec' && komut.secilenPaftaNo != null) {
+      final idx = komut.secilenPaftaNo! - 1;
+      if (idx >= 0 && idx < subPaftalar.length) {
+        final baslangic = PaftaBolucu.enUygunBaslangic(subPaftalar[idx], currentCenter);
+        fetchRouteToZone(currentCenter, baslangic);
+        mapController.move(baslangic, 17.5);
+        flutterTts.speak("${komut.secilenPaftaNo} numaralı pafta başlangıç noktasına rota çiziliyor");
+      } else {
+        flutterTts.speak("Belirttiğiniz numarada pafta bulunamadı");
+      }
+      return;
+    }
+
+    // 2. Durum: "Yavuz Selim 3 paftaya böl ve başlat" veya sadece mahalle/adres
+    LatLng? hedefKonum = zoneCenter;
+    if (komut.mahalle != null && komut.mahalle!.isNotEmpty) {
+      try {
+        final res = await Dio(BaseOptions(
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 10),
+          headers: {'User-Agent': 'ilaclama_takip_app/1.0'},
+        )).get(
+          'https://nominatim.openstreetmap.org/search',
+          queryParameters: {
+            'q': '${komut.mahalle}, Kahramanmaraş, Türkiye',
+            'format': 'json',
+            'limit': 1,
+          },
+        );
+        final liste = res.data as List? ?? [];
+        if (liste.isNotEmpty) {
+          hedefKonum = LatLng(
+            double.parse(liste.first['lat'].toString()),
+            double.parse(liste.first['lon'].toString()),
+          );
+          mapController.move(hedefKonum, 16.5);
+        }
+      } catch (_) {}
+    }
+
+    if (komut.aksiyon == 'bol_ve_baslat' && komut.paftaSayisi != null) {
+      if (zonePolygons.isNotEmpty) {
+        setState(() => paftaBolunuyor = true);
+        final bolunen = await PaftaBolucu.bol(zonePolygons.first, komut.paftaSayisi!);
+        setState(() {
+          paftaBolunuyor = false;
+          subPaftalar = bolunen;
+        });
+        if (bolunen.isNotEmpty) {
+          final baslangic = PaftaBolucu.enUygunBaslangic(bolunen.first, currentCenter);
+          fetchRouteToZone(currentCenter, baslangic);
+          mapController.move(baslangic, 17.0);
+          flutterTts.speak("${bolunen.length} pafta oluşturuldu. Konumunuza en yakın 1 numaralı pafta başlangıç noktasına rota çiziliyor");
+        } else {
+          flutterTts.speak("Pafta bölme işlemi tamamlanamadı");
+        }
+      } else if (hedefKonum != null) {
+        fetchRouteToZone(currentCenter, hedefKonum);
+        flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+      }
+      return;
+    }
+
+    if (hedefKonum != null) {
+      fetchRouteToZone(currentCenter, hedefKonum);
+      flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+    }
+  }
+
   Future<void> _adresAraDialog() async {
     final controller = TextEditingController();
     final speech = stt.SpeechToText();
@@ -748,6 +883,12 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: const Text("Görev Takibi"),
         actions: [
+          IconButton(
+            iconSize: 28,
+            tooltip: "AI Asistan",
+            icon: const Icon(Icons.auto_awesome, color: Colors.amberAccent),
+            onPressed: _aiAsistanDialog,
+          ),
           IconButton(iconSize: 28, 
             tooltip: "Adres Ara",
             icon: const Icon(Icons.search),
