@@ -748,17 +748,17 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: const Text("Görev Takibi"),
         actions: [
-          IconButton(
+          IconButton(iconSize: 28, 
             tooltip: "Adres Ara",
             icon: const Icon(Icons.search),
             onPressed: _adresAraDialog,
           ),
-          IconButton(
+          IconButton(iconSize: 28, 
             tooltip: "Paftaya Böl",
             icon: paftaBolunuyor ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.grid_view),
             onPressed: paftaBolunuyor ? null : _paftayaBolDialog,
           ),
-          IconButton(
+          IconButton(iconSize: 28, 
             tooltip: "Kendim Çiz",
             icon: Icon(cizimModu ? Icons.check_circle : Icons.edit_location_alt, color: cizimModu ? Colors.amberAccent : Colors.white),
             onPressed: _kendimCizToggle,
@@ -883,7 +883,7 @@ class _MapScreenState extends State<MapScreen> {
                             alignment: Alignment.center,
                             child: Text(
                               "$no",
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
                             ),
                           ),
                         ),
@@ -993,9 +993,9 @@ class _MapScreenState extends State<MapScreen> {
                 children: [
                   Text(
                     currentSpeed.toStringAsFixed(0),
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: currentSpeed > 35.0 ? Colors.red : (isDark ? Colors.white : Colors.black87)),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: currentSpeed > 35.0 ? Colors.red : (isDark ? Colors.white : Colors.black87)),
                   ),
-                  const Text("km/h", style: TextStyle(fontSize: 10, color: Colors.grey)),
+                  const Text("km/h", style: TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               ),
             ),
@@ -1022,7 +1022,7 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                       const Padding(
                         padding: EdgeInsets.only(bottom: 4.0),
-                        child: Text("Sokak Listesi (Yukarı Kaydır)", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: kPrimaryColor)),
+                        child: Text("Sokak Listesi (Yukarı Kaydır)", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: kPrimaryColor)),
                       ),
                       Expanded(
                         child: ListView.separated(
@@ -1039,7 +1039,7 @@ class _MapScreenState extends State<MapScreen> {
                               title: Text(
                                 street['street_name'] ?? 'İsimsiz Sokak',
                                 style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: 17,
                                   decoration: isCompleted ? TextDecoration.lineThrough : null,
                                   fontWeight: isCompleted ? FontWeight.normal : FontWeight.w600,
                                 ),
@@ -1081,7 +1081,7 @@ class _MapScreenState extends State<MapScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 10),
                           ),
                           icon: Icon(gezinmeModu ? Icons.pan_tool_alt : Icons.add_location_alt, size: 18),
-                          label: Text(gezinmeModu ? "Gezin" : "Nokta Ekle", style: const TextStyle(fontSize: 13)),
+                          label: Text(gezinmeModu ? "Gezin" : "Nokta Ekle", style: const TextStyle(fontSize: 15)),
                           onPressed: () => setState(() => gezinmeModu = !gezinmeModu),
                         ),
                       ),
@@ -1108,7 +1108,7 @@ class _MapScreenState extends State<MapScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         ),
                         icon: const Icon(Icons.check, size: 18),
-                        label: Text("Kaydet (${cizilenNoktalar.length})", style: const TextStyle(fontSize: 13)),
+                        label: Text("Kaydet (${cizilenNoktalar.length})", style: const TextStyle(fontSize: 15)),
                         onPressed: cizilenNoktalar.length < 3 ? null : _cizimiKaydet,
                       ),
                     ],
