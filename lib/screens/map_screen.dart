@@ -602,6 +602,65 @@ class _MapScreenState extends State<MapScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(sonuc.isEmpty ? "Yerleşim alanı bulunamadı." : "${sonuc.length} pafta oluşturuldu!")));
   }
 
+  Future<void> _adresAraDialog() async {
+    final controller = TextEditingController();
+    final sorgu = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Adres Ara ve Rota Çiz"),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: "Mahalle, cadde veya sokak adı...",
+            prefixIcon: Icon(Icons.search),
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("İptal")),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text("Rota Çiz")),
+        ],
+      ),
+    );
+    if (sorgu == null || sorgu.isEmpty) return;
+
+    try {
+      final res = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+        headers: {'User-Agent': 'ilaclama_takip_app/1.0'},
+      )).get(
+        'https://nominatim.openstreetmap.org/search',
+        queryParameters: {
+          'q': '$sorgu, Kahramanmaraş, Türkiye',
+          'format': 'json',
+          'limit': 1,
+        },
+      );
+      final liste = res.data as List? ?? [];
+      if (liste.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("'$sorgu' bulunamadı.")),
+        );
+        return;
+      }
+      final lat = double.parse(liste.first['lat'].toString());
+      final lon = double.parse(liste.first['lon'].toString());
+      final hedef = LatLng(lat, lon);
+      mapController.move(hedef, 17.5);
+      fetchRouteToZone(currentCenter, hedef);
+      flutterTts.speak("$sorgu için rota çiziliyor");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Hedef: $sorgu — rota çiziliyor.")),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Adres aranırken bağlantı hatası oluştu.")),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -615,6 +674,11 @@ class _MapScreenState extends State<MapScreen> {
       appBar: AppBar(
         title: const Text("Görev Takibi"),
         actions: [
+          IconButton(
+            tooltip: "Adres Ara",
+            icon: const Icon(Icons.search),
+            onPressed: _adresAraDialog,
+          ),
           IconButton(
             tooltip: "Paftaya Böl",
             icon: paftaBolunuyor ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.grid_view),

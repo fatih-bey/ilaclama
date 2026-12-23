@@ -37,7 +37,7 @@ class OperationsScreen extends StatelessWidget {
           ),
           _buildActionCard(
             context,
-            "Saha Şefi: Pafta Böl",
+            "Pafta Böl",
             "Mahalleyi bölüp ekibe görev dağıtın (Yetki Gerekir)",
             Icons.grid_on,
             Colors.purple,

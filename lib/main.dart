@@ -749,7 +749,7 @@ class _DashboardTabState extends State<DashboardTab> {
                         children: [
                           Icon(Icons.grid_on, size: 24, color: Colors.white),
                           SizedBox(width: 10),
-                          Text("Saha Şefi: Pafta Böl", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                          Text("Pafta Böl", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
                         ],
                       ),
                     ),
