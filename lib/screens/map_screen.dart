@@ -708,7 +708,7 @@ class _MapScreenState extends State<MapScreen> {
     await speech.stop();
     if (sonucMetin == null || sonucMetin.isEmpty) return;
 
-    final komut = AiAsistan.komutCozumle(sonucMetin);
+    final komut = await AiAsistan.akilliCozumle(sonucMetin, apiToken: 'b10e0502ab92172d6c6f85256c320c5174d0e7a7195e8101');
 
     // 1. Durum: "2 numaralı paftaya git"
     if (komut.aksiyon == 'pafta_sec' && komut.secilenPaftaNo != null) {
