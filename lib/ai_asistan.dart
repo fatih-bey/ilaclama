@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 class AiKomutSonuc {
   final String? mahalle;
   final int? paftaSayisi;
@@ -71,5 +72,38 @@ class AiAsistan {
       mahalle: temiz.isNotEmpty ? temiz : null,
       aksiyon: 'rota_ciz',
     );
+  }
+
+  static Future<AiKomutSonuc> akilliCozumle(
+    String metin, {
+    String? apiUrl,
+    String? apiToken,
+  }) async {
+    final hedefUrl = apiUrl ?? 'https://kumanda.fsconnect.com.tr/ai_komut';
+    try {
+      final dio = Dio(BaseOptions(
+        connectTimeout: const Duration(milliseconds: 2500),
+        receiveTimeout: const Duration(milliseconds: 2500),
+      ));
+      final resp = await dio.post(
+        hedefUrl,
+        data: {'metin': metin},
+        options: Options(headers: {
+          if (apiToken != null && apiToken.isNotEmpty) 'X-Kumanda-Token': apiToken,
+        }),
+      );
+      final data = resp.data;
+      if (data is Map) {
+        return AiKomutSonuc(
+          aksiyon: (data['aksiyon'] ?? 'bilinmiyor').toString(),
+          mahalle: data['mahalle']?.toString(),
+          paftaSayisi: data['pafta_sayisi'] is int ? data['pafta_sayisi'] as int : null,
+          secilenPaftaNo: data['secilen_pafta_no'] is int ? data['secilen_pafta_no'] as int : null,
+        );
+      }
+    } catch (_) {
+      // Internet yok veya VPS yanit vermedi -> sessizce yerel parser'a dus
+    }
+    return komutCozumle(metin);
   }
 }
