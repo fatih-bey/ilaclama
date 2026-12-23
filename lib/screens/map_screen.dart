@@ -549,8 +549,15 @@ class _MapScreenState extends State<MapScreen> {
       if (cizimModu) {
         cizilenNoktalar.clear();
         gezinmeModu = true;
-        final hedef = zoneCenter ?? currentCenter;
-        mapController.move(hedef, 18.5);
+        if (zonePolygons.isNotEmpty) {
+
+          mapController.fitCamera(CameraFit.bounds(bounds: _getPolygonBounds(zonePolygons), padding: const EdgeInsets.all(40)));
+
+        } else {
+
+          mapController.move(zoneCenter ?? currentCenter, 17.0);
+
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Çizim modu açık: Önce haritada gezinin, sonra 'Nokta Ekle'ye geçin.")),
         );
@@ -703,6 +710,46 @@ class _MapScreenState extends State<MapScreen> {
                       final colors = [Colors.blue, Colors.orange, Colors.purple, Colors.teal];
                       final c = colors[e.key % colors.length];
                       return Polygon(points: e.value, color: c.withOpacity(0.20), borderColor: c, borderStrokeWidth: 3);
+                    }).toList(),
+                  ),
+                if (subPaftalar.isNotEmpty)
+                  MarkerLayer(
+                    markers: subPaftalar.asMap().entries.map((e) {
+                      final colors = [Colors.blue, Colors.orange, Colors.purple, Colors.teal];
+                      final c = colors[e.key % colors.length];
+                      final pafta = e.value;
+                      final lat = pafta.map((p) => p.latitude).reduce((a, b) => a + b) / pafta.length;
+                      final lng = pafta.map((p) => p.longitude).reduce((a, b) => a + b) / pafta.length;
+                      final no = e.key + 1;
+                      return Marker(
+                        point: LatLng(lat, lng),
+                        width: 44,
+                        height: 44,
+                        child: GestureDetector(
+                          onTap: () {
+                            final baslangic = PaftaBolucu.enUygunBaslangic(pafta, currentCenter);
+                            fetchRouteToZone(currentCenter, baslangic);
+                            mapController.move(baslangic, 17.5);
+                            flutterTts.speak("$no numaralı pafta başlangıç noktasına rota çiziliyor");
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text("$no. pafta: En uygun başlangıç noktasına yönlendiriliyor.")),
+                            );
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: c,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 6)],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              "$no",
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+                            ),
+                          ),
+                        ),
+                      );
                     }).toList(),
                   ),
                 if (zonePolygons.isNotEmpty)
