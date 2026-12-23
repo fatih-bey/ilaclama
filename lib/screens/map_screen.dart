@@ -1,3 +1,4 @@
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -604,25 +605,75 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _adresAraDialog() async {
     final controller = TextEditingController();
+    final speech = stt.SpeechToText();
+    bool dinliyor = false;
+
     final sorgu = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Adres Ara ve Rota Çiz"),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: "Mahalle, cadde veya sokak adı...",
-            prefixIcon: Icon(Icons.search),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text("Adres Ara ve Rota Çiz"),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              hintText: dinliyor ? "Dinleniyor, konuşun..." : "Mahalle, cadde veya sokak...",
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: "Sesli Komut",
+                icon: Icon(
+                  dinliyor ? Icons.mic : Icons.mic_none,
+                  color: dinliyor ? Colors.redAccent : Colors.blueGrey,
+                ),
+                onPressed: () async {
+                  if (!dinliyor) {
+                    final hazir = await speech.initialize();
+                    if (hazir) {
+                      setDialogState(() => dinliyor = true);
+                      speech.listen(
+                        localeId: 'tr_TR',
+                        onResult: (val) {
+                          setDialogState(() {
+                            controller.text = val.recognizedWords;
+                            controller.selection = TextSelection.fromPosition(
+                              TextPosition(offset: controller.text.length),
+                            );
+                          });
+                        },
+                      );
+                    }
+                  } else {
+                    await speech.stop();
+                    setDialogState(() => dinliyor = false);
+                  }
+                },
+              ),
+            ),
+            onSubmitted: (v) {
+              speech.stop();
+              Navigator.pop(ctx, v.trim());
+            },
           ),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+          actions: [
+            TextButton(
+              onPressed: () {
+                speech.stop();
+                Navigator.pop(ctx);
+              },
+              child: const Text("İptal"),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                speech.stop();
+                Navigator.pop(ctx, controller.text.trim());
+              },
+              child: const Text("Rota Çiz"),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("İptal")),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text("Rota Çiz")),
-        ],
       ),
     );
+    await speech.stop();
     if (sorgu == null || sorgu.isEmpty) return;
 
     try {
