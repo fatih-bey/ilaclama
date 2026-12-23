@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS completed_streets (
     await db.insert('locations', locationData);
   }
 
-  Future<List>> getUnsyncedLocations() async {
+  Future<List<Map<String, dynamic>>> getUnsyncedLocations() async {
     final db = await instance.database;
     return await db.query('locations');
   }
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS completed_streets (
     });
   }
 
-  Future<List>> getUnsyncedStreets() async {
+  Future<List<Map<String, dynamic>>> getUnsyncedStreets() async {
     final db = await instance.database;
     return await db.query('completed_streets');
   }
