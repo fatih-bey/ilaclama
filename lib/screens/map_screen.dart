@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:audioplayers/audioplayers.dart';
 import '../ai_asistan.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:flutter/foundation.dart';
@@ -142,7 +144,7 @@ class _MapScreenState extends State<MapScreen> {
                 bool isOn = value[0] == 1;
                 if (isMachineOn != isOn) {
                   setState(() => isMachineOn = isOn);
-                  flutterTts.stop(); flutterTts.speak(isOn ? "İlaç pompası açıldı." : "İlaç pompası kapatıldı.");
+                  _konus(isOn ? "İlaç pompası açıldı." : "İlaç pompası kapatıldı.");
                 }
               }
             });
@@ -256,6 +258,30 @@ class _MapScreenState extends State<MapScreen> {
         }
       }
     } catch (e) {}
+  }
+
+  final AudioPlayer _audioPlayer = AudioPlayer();
+
+  Future<void> _konus(String metin) async {
+    try {
+      await _audioPlayer.stop();
+      await flutterTts.stop();
+      final dio = Dio(BaseOptions(
+        connectTimeout: const Duration(milliseconds: 2500),
+        receiveTimeout: const Duration(milliseconds: 4000),
+        responseType: ResponseType.bytes,
+      ));
+      final resp = await dio.post<List<int>>(
+        "https://kumanda.fsconnect.com.tr/tts",
+        data: {"metin": metin, "ses": "tr-TR-EmelNeural"},
+        options: Options(headers: {"X-Kumanda-Token": "b10e0502ab92172d6c6f85256c320c5174d0e7a7195e8101"}),
+      );
+      if (resp.statusCode == 200 && resp.data != null && resp.data!.isNotEmpty) {
+        await _audioPlayer.play(BytesSource(Uint8List.fromList(resp.data!)));
+        return;
+      }
+    } catch (_) {}
+    await flutterTts.speak(metin);
   }
 
   void initTts() async {
@@ -391,7 +417,7 @@ class _MapScreenState extends State<MapScreen> {
             if (dist < 40.0) {
               setState(() => completedStreets.add(street['id']));
               _sokakTamamlaGonder(street['id']);
-              flutterTts.stop(); flutterTts.speak("${street['street_name']} tamamlandı");
+              _konus("${street['street_name']} tamamlandı");
             }
           }
         }
@@ -474,7 +500,7 @@ class _MapScreenState extends State<MapScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("SOS Sinyali Merkeze İletildi!", style: TextStyle(color: Colors.white)), backgroundColor: Colors.red),
         );
-        flutterTts.stop(); flutterTts.speak("Acil durum sinyali merkeze iletildi.");
+        _konus("Acil durum sinyali merkeze iletildi.");
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Hata: ${res.data['message']}")));
       }
@@ -719,10 +745,10 @@ class _MapScreenState extends State<MapScreen> {
         await fetchRouteToZone(currentCenter, baslangic);
         mapController.move(baslangic, 17.5);
         await flutterTts.stop();
-        flutterTts.speak("${komut.secilenPaftaNo} numaralı pafta başlangıç noktasına rota çiziliyor");
+        _konus("${komut.secilenPaftaNo} numaralı pafta başlangıç noktasına rota çiziliyor");
       } else {
         await flutterTts.stop();
-        flutterTts.speak("Belirttiğiniz numarada pafta bulunamadı");
+        _konus("Belirttiğiniz numarada pafta bulunamadı");
       }
       return;
     }
@@ -767,15 +793,15 @@ class _MapScreenState extends State<MapScreen> {
           await fetchRouteToZone(currentCenter, baslangic);
           mapController.move(baslangic, 17.0);
           await flutterTts.stop();
-          flutterTts.speak("${bolunen.length} pafta oluşturuldu. 1 numaralı paftaya rota çiziliyor");
+          _konus("${bolunen.length} pafta oluşturuldu. 1 numaralı paftaya rota çiziliyor");
         } else {
           await flutterTts.stop();
-          flutterTts.speak("Pafta bölme işlemi tamamlanamadı");
+          _konus("Pafta bölme işlemi tamamlanamadı");
         }
       } else if (hedefKonum != null) {
         await fetchRouteToZone(currentCenter, hedefKonum);
         await flutterTts.stop();
-        flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+        _konus("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
       }
       return;
     }
@@ -783,7 +809,7 @@ class _MapScreenState extends State<MapScreen> {
     if (hedefKonum != null) {
       await fetchRouteToZone(currentCenter, hedefKonum);
       await flutterTts.stop();
-      flutterTts.speak("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
+      _konus("${komut.mahalle ?? 'Hedef'} için rota çiziliyor");
     }
   }
   Future<void> _adresAraDialog() async {
@@ -884,7 +910,7 @@ class _MapScreenState extends State<MapScreen> {
       final hedef = LatLng(lat, lon);
       mapController.move(hedef, 17.5);
       fetchRouteToZone(currentCenter, hedef);
-      flutterTts.stop(); flutterTts.speak("$sorgu için rota çiziliyor");
+      _konus("$sorgu için rota çiziliyor");
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text("Hedef: $sorgu — rota çiziliyor.")),
       );
@@ -1034,7 +1060,7 @@ class _MapScreenState extends State<MapScreen> {
                             final baslangic = PaftaBolucu.enUygunBaslangic(pafta, currentCenter);
                             fetchRouteToZone(currentCenter, baslangic);
                             mapController.move(baslangic, 17.5);
-                            flutterTts.stop(); flutterTts.speak("$no numaralı pafta başlangıç noktasına rota çiziliyor");
+                            _konus("$no numaralı pafta başlangıç noktasına rota çiziliyor");
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(content: Text("$no. pafta: En uygun başlangıç noktasına yönlendiriliyor.")),
                             );
@@ -1214,7 +1240,7 @@ class _MapScreenState extends State<MapScreen> {
                                 if (!isCompleted && street['id'] != null) {
                                   setState(() => completedStreets.add(street['id']));
                                   _sokakTamamlaGonder(street['id']);
-                                  flutterTts.stop(); flutterTts.speak("${street['street_name'] ?? 'Sokak'} tamamlandı");
+                                  _konus("${street['street_name'] ?? 'Sokak'} tamamlandı");
                                 }
                               },
                             );
