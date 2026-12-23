@@ -550,7 +550,7 @@ class _MapScreenState extends State<MapScreen> {
       cizimModu = !cizimModu;
       if (cizimModu) {
         cizilenNoktalar.clear();
-        gezinmeModu = false;
+        gezinmeModu = true;
         if (zonePolygons.isNotEmpty) {
 
           mapController.fitCamera(CameraFit.bounds(bounds: _getPolygonBounds(zonePolygons), padding: const EdgeInsets.all(40)));
@@ -561,7 +561,7 @@ class _MapScreenState extends State<MapScreen> {
 
         }
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Çizim modu açık: Haritaya dokunarak köşe noktalarını ekleyin.")),
+          const SnackBar(content: Text("Çizim modu açık: Önce haritada gezinin, sonra 'Nokta Ekle'ye basın.")),
         );
       }
     });
@@ -1166,7 +1166,7 @@ class _MapScreenState extends State<MapScreen> {
             ),
           ),
           if (dynamicStreets.isNotEmpty)
-            DraggableScrollableSheet(
+            if (!cizimModu) DraggableScrollableSheet(
               initialChildSize: 0.12,
               minChildSize: 0.10,
               maxChildSize: 0.50,
