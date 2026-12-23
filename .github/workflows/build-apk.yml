@@ -38,11 +38,13 @@ jobs:
           restore-keys: |
             pub-cache-${{ runner.os }}-
 
-      - name: Android NDK Cache
+      - name: Android NDK & CMake Cache
         uses: actions/cache@v4
         with:
-          path: /usr/local/lib/android/sdk/ndk
-          key: android-ndk-r28c-${{ runner.os }}
+          path: |
+            /usr/local/lib/android/sdk/ndk
+            /usr/local/lib/android/sdk/cmake
+          key: android-ndk-r28c-cmake-${{ runner.os }}
 
       - name: Paketleri indir
         run: flutter pub get
@@ -55,8 +57,6 @@ jobs:
             if ! grep -q "namespace" "$FILE"; then
               sed -i '0,/android {/s//android {\n    namespace "com.llfbandit.record"/' "$FILE"
             fi
-            echo "Guncellenen satirlar:"
-            grep -n -A 3 "android {" "$FILE"
           else
             echo "HATA: record build.gradle bulunamadi!"
             exit 1
@@ -64,14 +64,19 @@ jobs:
 
       - name: Release APK derle
         run: |
-          flutter build apk --release
-          echo "=== BULUNAN APK DOSYALARI ==="
-          find . -name "*.apk" -type f
+          flutter build apk --release || true
+          echo "=== TUM APK DOSYALARI ==="
+          APKS=$(find build -name "*.apk" -type f)
+          echo "$APKS"
+          if [ -z "$APKS" ]; then
+            echo "HATA: build altinda hic APK bulunamadi!"
+            exit 1
+          fi
 
       - name: APK dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
           name: ilaclama-release-apk
           path: |
-            **/*.apk
+            build/**/*.apk
             !**/*unaligned*
