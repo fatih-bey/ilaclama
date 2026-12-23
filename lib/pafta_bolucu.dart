@@ -58,4 +58,20 @@ class PaftaBolucu {
     }
     return c;
   }
+
+  /// Verilen pafta noktaları içinden aracın o anki konumuna en yakın başlangıç noktasını döndürür.
+  static LatLng enUygunBaslangic(List<LatLng> pafta, LatLng mevcutKonum) {
+    if (pafta.isEmpty) return mevcutKonum;
+    const distance = Distance();
+    LatLng enYakin = pafta.first;
+    double minMesafe = distance.as(LengthUnit.Meter, mevcutKonum, enYakin);
+    for (final nokta in pafta.skip(1)) {
+      final d = distance.as(LengthUnit.Meter, mevcutKonum, nokta);
+      if (d < minMesafe) {
+        minMesafe = d;
+        enYakin = nokta;
+      }
+    }
+    return enYakin;
+  }
 }
